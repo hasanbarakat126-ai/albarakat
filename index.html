@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مُسَابَقَةُ البَرَكَاتِ</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --primary: #1b5e20;
+      --primary-light: #2e7d32;
+      --accent: #f59e0b;
+      --danger: #c62828;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; font-family: "Traditional Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+    body {
+      margin: 0; padding: 12px;
+      background: var(--bg); color: var(--text);
+      display: flex; justify-content: center; min-height: 100vh;
+    }
+    .app { width: 100%; max-width: 520px; }
+    .header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff; padding: 14px 18px; border-radius: 16px;
+      text-align: center; margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(27, 94, 32, 0.2);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .header h1 { margin: 0; font-size: 24px; letter-spacing: 0.5px; }
+    .icon-btn {
+      background: rgba(255,255,255,0.2); border: none; color: #fff;
+      border-radius: 10px; padding: 6px 10px; font-size: 16px; cursor: pointer;
+    }
+    .card {
+      background: var(--card); border-radius: 16px; padding: 16px;
+      margin-bottom: 12px; border: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    h2 { margin: 0 0 12px; font-size: 20px; color: var(--primary); }
+    label { display: block; font-size: 17px; margin-bottom: 6px; font-weight: bold; }
+    input, select {
+      width: 100%; padding: 11px 12px; font-size: 18px;
+      border: 1.5px solid var(--border); border-radius: 12px;
+      margin-bottom: 12px; outline: none; background: #fff;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    .btn {
+      width: 100%; padding: 12px; border: none; border-radius: 12px;
+      font-size: 19px; font-weight: bold; cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.2s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #111; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+    .row { display: flex; gap: 10px; }
+    .row > * { flex: 1; }
+    .hidden { display: none !important; }
+    .room-code {
+      font-size: 38px; font-weight: bold; letter-spacing: 8px;
+      text-align: center; color: var(--primary); background: #e8f5e9;
+      padding: 12px; border-radius: 14px; margin: 8px 0 12px;
+      border: 2px dashed var(--primary-light);
+    }
+    .player-list { list-style: none; padding: 0; margin: 8px 0; }
+    .player-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 12px; border-radius: 10px; background: #f9fafb;
+      margin-bottom: 6px; border: 1px solid var(--border); font-size: 18px;
+    }
+    .player-item.active { background: #fff8e1; border-color: var(--accent); font-weight: bold; }
+    .badge {
+      background: var(--primary); color: #fff; border-radius: 999px;
+      padding: 2px 10px; font-size: 15px;
+    }
+    .badge-warn { background: var(--accent); color: #111; }
+    .my-info {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #e8f5e9; padding: 10px 14px; border-radius: 12px;
+      margin-bottom: 10px; font-size: 18px; font-weight: bold; color: var(--primary);
+    }
+    .q-box {
+      background: #f8fafc; border: 2px solid var(--primary-light);
+      border-radius: 14px; padding: 14px; margin-bottom: 12px;
+    }
+    .q-text { font-size: 21px; font-weight: bold; line-height: 1.6; margin-bottom: 10px; text-align: center; }
+    .opt-btn {
+      width: 100%; text-align: right; padding: 11px 14px;
+      margin-bottom: 8px; border-radius: 12px; border: 1.5px solid #cbd5e1;
+      background: #fff; font-size: 19px; cursor: pointer;
+    }
+    .opt-btn:hover { background: #f1f5f9; }
+    .opt-btn.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; font-weight: bold; }
+    .opt-btn.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .hand-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+    .hand-card {
+      background: #fff; border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; cursor: pointer; text-align: right;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.04); font-size: 17px;
+    }
+    .hand-card:hover { border-color: var(--primary); background: #f0fdf4; }
+    .status-bar {
+      text-align: center; padding: 10px; border-radius: 12px;
+      background: #eff6ff; color: #1e3a8a; font-size: 18px;
+      margin-bottom: 10px; font-weight: bold;
+    }
+    .timer-pill {
+      display: inline-block; background: var(--danger); color: #fff;
+      padding: 2px 10px; border-radius: 999px; font-size: 16px; margin-right: 6px;
+    }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 17px; z-index: 999; box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+    }
+    .winner-box {
+      text-align: center; padding: 22px 14px;
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      border: 2px solid var(--accent); border-radius: 16px;
+    }
+    .winner-name { font-size: 30px; font-weight: bold; color: var(--primary); margin: 10px 0; }
+    .small { font-size: 15px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <h1>مُسَابَقَةُ البَرَكَاتِ</h1>
+      <button id="soundToggle" class="icon-btn" title="الصوت">🔊</button>
+    </div>
+
+    <!-- الشاشة الرئيسية -->
+    <div id="homeView" class="card">
+      <h2>الدخول إلى المسابقة</h2>
+      <label for="playerName">اسمك:</label>
+      <input id="playerName" type="text" placeholder="اكتب اسمك هنا" maxlength="20" />
+
+      <div class="row" style="margin-bottom:10px;">
+        <button id="showCreateBtn" class="btn btn-primary">إنشاء غرفة جديدة</button>
+        <button id="showJoinBtn" class="btn btn-outline">الانضمام لغرفة</button>
+      </div>
+
+      <div id="createPanel" class="hidden" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+        <label for="maxPlayers">عدد اللاعبين (2 إلى 6):</label>
+        <select id="maxPlayers">
+          <option value="2">2 لاعبين</option>
+          <option value="3">3 لاعبين</option>
+          <option value="4" selected>4 لاعبين</option>
+          <option value="5">5 لاعبين</option>
+          <option value="6">6 لاعبين</option>
+        </select>
+
+        <label for="timerSelect">مؤقت السؤال:</label>
+        <select id="timerSelect">
+          <option value="0" selected>بدون مؤقت</option>
+          <option value="15">15 ثانية</option>
+          <option value="30">30 ثانية</option>
+          <option value="45">45 ثانية</option>
+        </select>
+
+        <button id="createRoomBtn" class="btn btn-accent">إنشاء الغرفة الآن</button>
+      </div>
+
+      <div id="joinPanel" class="hidden" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
+        <label for="roomCodeInput">رمز الغرفة (4 أرقام):</label>
+        <input id="roomCodeInput" type="number" inputmode="numeric" placeholder="مثال: 4829" />
+        <button id="joinRoomBtn" class="btn btn-primary">دخول الغرفة</button>
+      </div>
+    </div>
+
+    <!-- غرفة الانتظار -->
+    <div id="lobbyView" class="card hidden">
+      <h2>غرفة الانتظار</h2>
+      <div class="small" style="text-align:center;">أرسل هذا الرمز للاعبين للدخول من جوالاتهم:</div>
+      <div id="lobbyCode" class="room-code">----</div>
+      <div id="lobbyCount" class="small" style="text-align:center; margin-bottom:8px;"></div>
+      <ul id="lobbyPlayers" class="player-list"></ul>
+      <button id="startGameBtn" class="btn btn-primary hidden" style="margin-top:10px;">ابدأ اللعبة</button>
+      <div id="waitingHostMsg" class="small" style="text-align:center; margin-top:10px;">بانتظار مدير الجلسة لبدء اللعبة...</div>
+    </div>
+
+    <!-- شاشة اللعب -->
+    <div id="gameView" class="hidden">
+      <div class="card">
+        <div class="my-info">
+          <span id="myNumberBadge">رقمك: -</span>
+          <span id="myCardsBadge">بطاقاتك: 0</span>
+        </div>
+        <div id="turnStatus" class="status-bar">جارٍ التحديث...</div>
+        <ul id="scoreboard" class="player-list"></ul>
+      </div>
+
+      <!-- منطقة السؤال النشط -->
+      <div id="activeQuestionCard" class="card hidden">
+        <h2 id="qTitle">السؤال المطروح</h2>
+        <div class="q-box">
+          <div id="qTimerWrap" class="hidden" style="text-align:center; margin-bottom:6px;">
+            <span id="qTimer" class="timer-pill">0</span>
+          </div>
+          <div id="qText" class="q-text"></div>
+          <div id="qOptions"></div>
+        </div>
+        <div id="qResultMsg" class="small" style="text-align:center; font-weight:bold;"></div>
+      </div>
+
+      <!-- أوراق اللاعب السرية -->
+      <div class="card">
+        <h2>بطاقاتك السرية</h2>
+        <div id="handHint" class="small">اختر بطاقة عندما يحين دورك لطرح السؤال على اللاعب التالي.</div>
+        <div id="myHand" class="hand-grid"></div>
+      </div>
+    </div>
+
+    <!-- شاشة الفوز -->
+    <div id="winnerView" class="card hidden">
+      <div class="winner-box">
+        <div style="font-size:44px;">🏆</div>
+        <h2 style="margin:6px 0;">انتهت المسابقة!</h2>
+        <div class="small">الفائز هو أول من أنهى جميع بطاقاته:</div>
+        <div id="winnerName" class="winner-name">---</div>
+        <button id="playAgainBtn" class="btn btn-primary" style="margin-top:12px;">لعبة جديدة</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, get, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCxmdgWb7CIsmNcCi9V7UsqDDd1MsNFbVE",
+      authDomain: "alaab-f400c.firebaseapp.com",
+      databaseURL: "https://alaab-f400c-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "alaab-f400c",
+      storageBucket: "alaab-f400c.firebasestorage.app",
+      messagingSenderId: "315697568460",
+      appId: "1:315697568460:web:d0d59717ca5c96740cc069"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // بنك الأسئلة (متضمناً تصحيح سؤال لا يكذب المؤمن)
+    const QUESTIONS = [
+      { id: 1, q: "ما إعراب الفعل «يَكْذِبُ» في جملة: «لَا يَكْذِبُ المُؤْمِنُ»؟", o: ["مُضَارِعٌ مَرْفُوعٌ", "مُضَارِعٌ مَجْزُومٌ", "مُضَارِعٌ مَنْصُوبٌ", "فِعْلٌ مَاضٍ"], a: 0 },
+      { id: 2, q: "ما جمع كلمة «عَنْدَلِيب»؟", o: ["عَنَادِل", "عَنْدَلِيبَات", "عَنَادِيل", "عَنَادِلَة"], a: 0 },
+      { id: 3, q: "ما عاصمة المملكة العربية السعودية؟", o: ["جدة", "مكة المكرمة", "الرياض", "الدمام"], a: 2 },
+      { id: 4, q: "كم عدد أركان الإسلام؟", o: ["أربعة", "خمسة", "ستة", "سبعة"], a: 1 },
+      { id: 5, q: "ما السورة التي تُسمى «عروس القرآن»؟", o: ["الرحمن", "يس", "الفاتحة", "البقرة"], a: 0 },
+      { id: 6, q: "من مؤلف كتاب «البخلاء»؟", o: ["ابن المقفع", "الجاحظ", "المبرد", "التوحيدي"], a: 1 },
+      { id: 7, q: "ما إعراب «الطالبُ» في: «أكرمَ المعلمُ الطالبَ»؟", o: ["فاعل مرفوع", "مبتدأ مرفوع", "مفعول به منصوب", "خبر مرفوع"], a: 2 },
+      { id: 8, q: "كم عدد سور القرآن الكريم؟", o: ["112", "113", "114", "115"], a: 2 },
+      { id: 9, q: "أي الأفعال التالية من أخوات «كان»؟", o: ["إنَّ", "أصبحَ", "لعلَّ", "كأنَّ"], a: 1 },
+      { id: 10, q: "من هو أول الخلفاء الراشدين؟", o: ["عمر بن الخطاب", "عثمان بن عفان", "أبو بكر الصديق", "علي بن أبي طالب"], a: 2 },
+      { id: 11, q: "ما مضاد كلمة «الوَفَاء»؟", o: ["الصدق", "الغدر", "الكرم", "الشجاعة"], a: 1 },
+      { id: 12, q: "كم عدد حروف اللغة العربية؟", o: ["26", "27", "28", "29"], a: 2 },
+      { id: 13, q: "ما الكوكب الأقرب إلى الشمس؟", o: ["الزهرة", "المريخ", "عطارد", "الأرض"], a: 2 },
+      { id: 14, q: "ما اسم السورة التي لا تبدأ بالبسملة؟", o: ["الأنفال", "التوبة", "النصر", "الكوثر"], a: 1 },
+      { id: 15, q: "أيّ الكلمات التالية همزتها همزة وصل؟", o: ["أحمد", "إسلام", "استغفر", "أكرم"], a: 2 },
+      { id: 16, q: "ما مثنى كلمة «عَصَا»؟", o: ["عَصَوَانِ", "عَصَيَانِ", "عَصَاتَانِ", "عَصَائِنِ"], a: 0 },
+      { id: 17, q: "كم عدد أيام السنة الهجرية تقريباً؟", o: ["345", "354", "365", "370"], a: 1 },
+      { id: 18, q: "من الصحابي الملقب بـ «الفاروق»؟", o: ["أبو بكر الصديق", "عمر بن الخطاب", "عثمان بن عفان", "خالد بن الوليد"], a: 1 },
+      { id: 19, q: "ما البحر الذي يفصل بين قارتي إفريقيا وآسيا في الغرب؟", o: ["البحر المتوسط", "البحر الأحمر", "بحر العرب", "البحر الميت"], a: 1 },
+      { id: 20, q: "ما وزن كلمة «مِيزَان» في الصرف؟", o: ["مِفْعَال", "فِعَال", "مَفْعَل", "فَعَّال"], a: 0 },
+      { id: 21, q: "كم عدد الصلوات المفروضة في اليوم والليلة؟", o: ["ثلاث", "أربع", "خمس", "ست"], a: 2 },
+      { id: 22, q: "ما أكبر قارات العالم مساحة؟", o: ["إفريقيا", "أوروبا", "آسيا", "أمريكا الشمالية"], a: 2 },
+      { id: 23, q: "من الشاعر الملقب بـ «أمير الشعراء»؟", o: ["المتنبي", "أحمد شوقي", "حافظ إبراهيم", "عنترة"], a: 1 },
+      { id: 24, q: "ما علامة رفع جمع المذكر السالم؟", o: ["الضمة", "الألف", "الواو", "الياء"], a: 2 },
+      { id: 25, q: "في أي عام هجري وقعت غزوة بدر؟", o: ["1 هـ", "2 هـ", "3 هـ", "5 هـ"], a: 1 },
+      { id: 26, q: "ما أسرع حيوان بري؟", o: ["الأسد", "الفهد", "الغزال", "الحصان"], a: 1 },
+      { id: 27, q: "ما إعراب «نَاجِحٌ» في: «الطالبُ ناجحٌ»؟", o: ["فاعل", "خبر مرفوع", "مفعول به", "حال"], a: 1 },
+      { id: 28, q: "ما اسم أطول سورة في القرآن الكريم؟", o: ["آل عمران", "النساء", "البقرة", "المائدة"], a: 2 },
+      { id: 29, q: "كم عدد أركان الإيمان؟", o: ["أربعة", "خمسة", "ستة", "سبعة"], a: 2 },
+      { id: 30, q: "ما مفرد كلمة «أَعْيُن»؟", o: ["عَان", "عَيْن", "مَعِين", "عِيَان"], a: 1 },
+      { id: 31, q: "ما أصل الألف في الفعل «قَالَ»؟", o: ["ياء", "واو", "همزة", "تاء"], a: 1 },
+      { id: 32, q: "أي من التالي يُعدّ من الأسماء الخمسة؟", o: ["أبٌ", "أبوك", "أخٌ", "أختٌ"], a: 1 },
+      { id: 33, q: "من هو باني جامع القيروان؟", o: ["عقبة بن نافع", "عمرو بن العاص", "طارق بن زياد", "موسى بن نصير"], a: 0 },
+      { id: 34, q: "ما معنى كلمة «البَرَكَة»؟", o: ["القلة", "النماء والزيادة", "السرعة", "الشدة"], a: 1 },
+      { id: 35, q: "ما جمع كلمة «دُنْيَا»؟", o: ["دُنْيَيَات", "دُنَى", "أَدْنِيَاء", "دَوَانٍ"], a: 1 },
+      { id: 36, q: "كم عدد شهور السنة الهجرية؟", o: ["10", "11", "12", "13"], a: 2 },
+      { id: 37, q: "ما علامة نصب المثنى؟", o: ["الألف", "الفتحة", "الياء", "الكسرة"], a: 2 },
+      { id: 38, q: "أي الكواكب يُعرف بالكوكب الأحمر؟", o: ["زحل", "المريخ", "المشتري", "نبتون"], a: 1 },
+      { id: 39, q: "من صاحب كتاب «كليلة ودمنة»؟", o: ["ابن المقفع", "الجاحظ", "أبو العلاء", "الأصمعي"], a: 0 },
+      { id: 40, q: "ما وزن الفعل «قُلْ» في الصرف؟", o: ["فُلْ", "عُلْ", "فَعْ", "قُلْ"], a: 0 },
+      { id: 41, q: "ما اسم الغاز الأكثر وفرة في الغلاف الجوي؟", o: ["الأكسجين", "النيتروجين", "ثاني أكسيد الكربون", "الهيدروجين"], a: 1 },
+      { id: 42, q: "كم عدد أضلاع المثلث؟", o: ["ثلاثة", "أربعة", "خمسة", "ستة"], a: 0 },
+      { id: 43, q: "في أي مدينة وُلد النبي ﷺ؟", o: ["المدينة المنورة", "مكة المكرمة", "الطائف", "جدة"], a: 1 },
+      { id: 44, q: "ما مضاد كلمة «تَفَاؤُل»؟", o: ["أمل", "تشاؤم", "فرح", "يقين"], a: 1 },
+      { id: 45, q: "ما جمع كلمة «رُسُل»؟", o: ["مُفردها رَسُول", "رَسَائِل", "رُسُولَات", "أَرْسَال"], a: 0 },
+      { id: 46, q: "من هي أول زوجات النبي ﷺ؟", o: ["عائشة رضي الله عنها", "خديجة رضي الله عنها", "حفصة رضي الله عنها", "سودة رضي الله عنها"], a: 1 },
+      { id: 47, q: "ما علامة جر جمع المؤنث السالم؟", o: ["الفتحة", "الياء", "الكسرة", "السكون"], a: 2 },
+      { id: 48, q: "ما أصل الياء في «مِيعَاد»؟", o: ["واو", "ألف", "همزة", "ياء أصلية"], a: 0 },
+      { id: 49, q: "ما اسم الشهر التاسع في التقويم الهجري؟", o: ["شعبان", "رمضان", "شوال", "رجب"], a: 1 },
+      { id: 50, q: "ما أكبر محيط في العالم؟", o: ["الأطلسي", "الهندي", "الهادئ", "المتجمد"], a: 2 },
+      { id: 51, q: "كم عدد أجزاء القرآن الكريم؟", o: ["28", "29", "30", "31"], a: 2 },
+      { id: 52, q: "أي الأفعال التالية فعل أمر؟", o: ["يَكْتُبُ", "كَتَبَ", "اُكْتُبْ", "كِتَابٌ"], a: 2 },
+      { id: 53, q: "من مؤلف «الأذكياء»؟", o: ["ابن الجوزي", "الذهبي", "ابن كثير", "السيوطي"], a: 0 },
+      { id: 54, q: "ما نوع كلمة «فِي»؟", o: ["اسم", "فعل", "حرف جر", "ظرف"], a: 2 },
+      { id: 55, q: "ما مرادف كلمة «سَخَاء»؟", o: ["بخل", "كرم", "غضب", "خوف"], a: 1 },
+      { id: 56, q: "كم عدد ركعات صلاة الفجر؟", o: ["ركعتان", "ثلاث", "أربع", "ركعة"], a: 0 },
+      { id: 57, q: "ما اسم آخر سورة في القرآن الكريم؟", o: ["الفلق", "الناس", "الإخلاص", "المسد"], a: 1 },
+      { id: 58, q: "ما جمع كلمة «بَيْت»؟", o: ["بُيُوت", "أَبْيَات", "بَيْتَات", "كلا أ وب صحيح"], a: 3 }
+    ];
+
+    let soundOn = true;
+    let myId = localStorage.getItem("barakat_uid") || ("p_" + Math.random().toString(36).slice(2, 10));
+    localStorage.setItem("barakat_uid", myId);
+    let currentRoom = null;
+    let roomUnsub = null;
+    let timerInterval = null;
+    let currentQIdShown = null;
+
+    const $ = id => document.getElementById(id);
+
+    function toast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 2600);
+    }
+
+    function beep(freq = 600, dur = 0.12) {
+      if (!soundOn) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+        osc.stop(ctx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function showView(name) {
+      ["homeView", "lobbyView", "gameView", "winnerView"].forEach(v => $(v).classList.add("hidden"));
+      $(name).classList.remove("hidden");
+    }
+
+    $("soundToggle").onclick = () => {
+      soundOn = !soundOn;
+      $("soundToggle").textContent = soundOn ? "🔊" : "🔇";
+    };
+
+    $("showCreateBtn").onclick = () => {
+      $("createPanel").classList.remove("hidden");
+      $("joinPanel").classList.add("hidden");
+    };
+    $("showJoinBtn").onclick = () => {
+      $("joinPanel").classList.remove("hidden");
+      $("createPanel").classList.add("hidden");
+    };
+
+    $("createRoomBtn").onclick = async () => {
+      const name = $("playerName").value.trim();
+      if (!name) return toast("اكتب اسمك أولاً");
+      const maxPlayers = Number($("maxPlayers").value);
+      const timerSec = Number($("timerSelect").value);
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+
+      const roomData = {
+        code,
+        hostId: myId,
+        maxPlayers,
+        timerSec,
+        status: "lobby",
+        createdAt: Date.now(),
+        players: {
+          [myId]: { name, order: 0, hand: [] }
+        },
+        deck: [],
+        turnOrder: 1,
+        activeQ: null,
+        winnerName: ""
+      };
+      await set(ref(db, `rooms/${code}`), roomData);
+      currentRoom = code;
+      listenRoom(code);
+      beep(700, 0.15);
+    };
+
+    $("joinRoomBtn").onclick = async () => {
+      const name = $("playerName").value.trim();
+      const code = $("roomCodeInput").value.trim();
+      if (!name) return toast("اكتب اسمك أولاً");
+      if (code.length !== 4) return toast("أدخل رمز غرفة من 4 أرقام");
+
+      const snap = await get(ref(db, `rooms/${code}`));
+      if (!snap.exists()) return toast("الغرفة غير موجودة");
+      const data = snap.val();
+      if (data.status !== "lobby") return toast("اللعبة بدأت بالفعل في هذه الغرفة");
+      const count = Object.keys(data.players || {}).length;
+      if (!data.players?.[myId] && count >= data.maxPlayers) return toast("الغرفة ممتلئة");
+
+      await update(ref(db, `rooms/${code}/players/${myId}`), { name, order: 0 });
+      currentRoom = code;
+      listenRoom(code);
+      beep(650, 0.12);
+    };
+
+    $("startGameBtn").onclick = async () => {
+      const snap = await get(ref(db, `rooms/${currentRoom}`));
+      const data = snap.val();
+      const ids = shuffle(Object.keys(data.players || {}));
+      if (ids.length < 2) return toast("يجب دخول لاعبين اثنين على الأقل");
+
+      let deck = shuffle(QUESTIONS.map(q => q.id));
+      const playersUpdate = {};
+      ids.forEach((pid, idx) => {
+        const hand = deck.splice(0, 5);
+        playersUpdate[pid] = {
+          name: data.players[pid].name,
+          order: idx + 1,
+          hand
+        };
+      });
+
+      await update(ref(db, `rooms/${currentRoom}`), {
+        status: "playing",
+        players: playersUpdate,
+        deck,
+        turnOrder: 1,
+        activeQ: null,
+        winnerName: ""
+      });
+      beep(880, 0.2);
+    };
+
+    $("playAgainBtn").onclick = () => {
+      if (roomUnsub) roomUnsub();
+      currentRoom = null;
+      showView("homeView");
+    };
+
+    function listenRoom(code) {
+      if (roomUnsub) roomUnsub();
+      roomUnsub = onValue(ref(db, `rooms/${code}`), snap => {
+        if (!snap.exists()) return;
+        const data = snap.val();
+        if (data.status === "lobby") renderLobby(data);
+        else if (data.status === "playing") renderGame(data);
+        else if (data.status === "finished") renderWinner(data);
+      });
+    }
+
+    function renderLobby(data) {
+      showView("lobbyView");
+      $("lobbyCode").textContent = data.code;
+      const entries = Object.entries(data.players || {});
+      $("lobbyCount").textContent = `اللاعبون: ${entries.length} من ${data.maxPlayers}`;
+      const ul = $("lobbyPlayers");
+      ul.innerHTML = "";
+      entries.forEach(([pid, p]) => {
+        const li = document.createElement("li");
+        li.className = "player-item";
+        li.innerHTML = `<span>${p.name} ${pid === myId ? "(أنت)" : ""}</span>${pid === data.hostId ? '<span class="badge">المدير</span>' : ""}`;
+        ul.appendChild(li);
+      });
+      const isHost = data.hostId === myId;
+      $("startGameBtn").classList.toggle("hidden", !isHost);
+      $("waitingHostMsg").classList.toggle("hidden", isHost);
+    }
+
+    function getQuestionById(id) {
+      return QUESTIONS.find(q => q.id === id);
+    }
+
+    function renderGame(data) {
+      showView("gameView");
+      const players = data.players || {};
+      const sorted = Object.entries(players).sort((a, b) => a[1].order - b[1].order);
+      const total = sorted.length;
+      const me = players[myId];
+      if (!me) return;
+
+      const myHand = Array.isArray(me.hand) ? me.hand : [];
+      $("myNumberBadge").textContent = `رقمك: ${me.order}`;
+      $("myCardsBadge").textContent = `بطاقاتك: ${myHand.length}`;
+
+      const askerEntry = sorted.find(([, p]) => p.order === data.turnOrder) || sorted[0];
+      const nextOrder = (data.turnOrder % total) + 1;
+      const targetEntry = sorted.find(([, p]) => p.order === nextOrder) || sorted[0];
+
+      const isMyTurnToAsk = askerEntry[0] === myId && !data.activeQ;
+      const isMyTurnToAnswer = data.activeQ && data.activeQ.targetId === myId && data.activeQ.selected === undefined;
+
+      if (data.activeQ) {
+        $("turnStatus").textContent = `${askerEntry[1].name} يسأل ${targetEntry[1].name}`;
+      } else {
+        $("turnStatus").textContent = isMyTurnToAsk
+          ? `دورك الآن! اختر بطاقة لتسأل ${targetEntry[1].name}`
+          : `بانتظار ${askerEntry[1].name} ليختار سؤالاً لـ ${targetEntry[1].name}`;
+      }
+
+      const sb = $("scoreboard");
+      sb.innerHTML = "";
+      sorted.forEach(([pid, p]) => {
+        const count = Array.isArray(p.hand) ? p.hand.length : 0;
+        const li = document.createElement("li");
+        li.className = "player-item" + (p.order === data.turnOrder ? " active" : "");
+        li.innerHTML = `<span>#${p.order} — ${p.name} ${pid === myId ? "(أنت)" : ""}</span><span class="badge ${p.order === data.turnOrder ? 'badge-warn' : ''}">${count} بطاقات</span>`;
+        sb.appendChild(li);
+      });
+
+      // عرض السؤال النشط
+      const aq = data.activeQ;
+      if (aq) {
+        $("activeQuestionCard").classList.remove("hidden");
+        const qObj = getQuestionById(aq.qId);
+        $("qText").textContent = qObj ? qObj.q : "";
+        $("qOptions").innerHTML = "";
+        $("qResultMsg").textContent = "";
+
+        if (data.timerSec > 0 && aq.selected === undefined) {
+          if (currentQIdShown !== aq.qId + "_" + aq.askedAt) {
+            currentQIdShown = aq.qId + "_" + aq.askedAt;
+            startTimer(data.timerSec, isMyTurnToAnswer, aq, data);
+          }
+          $("qTimerWrap").classList.remove("hidden");
+        } else {
+          stopTimer();
+          $("qTimerWrap").classList.add("hidden");
+        }
+
+        if (qObj) {
+          qObj.o.forEach((opt, idx) => {
+            const btn = document.createElement("button");
+            btn.className = "opt-btn";
+            btn.textContent = opt;
+            if (aq.selected !== undefined) {
+              btn.disabled = true;
+              if (idx === qObj.a) btn.classList.add("correct");
+              else if (idx === aq.selected && aq.selected !== qObj.a) btn.classList.add("wrong");
+            } else if (isMyTurnToAnswer) {
+              btn.onclick = () => submitAnswer(idx, qObj.a, data);
+            } else {
+              btn.disabled = true;
+            }
+            $("qOptions").appendChild(btn);
+          });
+        }
+
+        if (aq.selected !== undefined) {
+          $("qResultMsg").textContent = aq.selected === qObj.a
+            ? "✅ إجابة صحيحة! أُضيفت ورقة إضافية إلى السائل."
+            : "❌ إجابة خاطئة! طُرحت الورقة من يد السائل.";
+        }
+      } else {
+        stopTimer();
+        currentQIdShown = null;
+        $("activeQuestionCard").classList.add("hidden");
+      }
+
+      // عرض أوراق اللاعب السرية
+      const handDiv = $("myHand");
+      handDiv.innerHTML = "";
+      $("handHint").textContent = isMyTurnToAsk
+        ? `اضغط على إحدى بطاقاتك لإرسالها إلى ${targetEntry[1].name}:`
+        : "هذه بطاقاتك السرية لا يراها غيرك.";
+
+      myHand.forEach((qid, idx) => {
+        const qObj = getQuestionById(qid);
+        const card = document.createElement("div");
+        card.className = "hand-card";
+        card.textContent = `${idx + 1}) ${qObj ? qObj.q : "سؤال"}`;
+        if (isMyTurnToAsk) {
+          card.onclick = () => askCard(qid, targetEntry[0]);
+        } else {
+          card.style.opacity = "0.78";
+          card.style.cursor = "default";
+        }
+        handDiv.appendChild(card);
+      });
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+    }
+
+    function startTimer(sec, canAutoSubmit, aq, data) {
+      stopTimer();
+      let left = sec;
+      $("qTimer").textContent = left + " ث";
+      timerInterval = setInterval(() => {
+        left--;
+        $("qTimer").textContent = Math.max(0, left) + " ث";
+        if (left <= 0) {
+          stopTimer();
+          if (canAutoSubmit) submitAnswer(-1, getQuestionById(aq.qId).a, data);
+        }
+      }, 1000);
+    }
+
+    async function askCard(qid, targetId) {
+      await update(ref(db, `rooms/${currentRoom}`), {
+        activeQ: {
+          qId: qid,
+          askerId: myId,
+          targetId,
+          askedAt: Date.now()
+        }
+      });
+      beep(680, 0.1);
+    }
+
+    async function submitAnswer(selectedIdx, correctIdx, data) {
+      stopTimer();
+      const aq = data.activeQ;
+      const isCorrect = selectedIdx === correctIdx;
+      beep(isCorrect ? 880 : 260, 0.22);
+
+      await update(ref(db, `rooms/${currentRoom}/activeQ`), { selected: selectedIdx });
+
+      setTimeout(async () => {
+        await runTransaction(ref(db, `rooms/${currentRoom}`), room => {
+          if (!room || room.status !== "playing" || !room.activeQ) return room;
+          const asker = room.players[aq.askerId];
+          let askerHand = Array.isArray(asker.hand) ? [...asker.hand] : [];
+          let deck = Array.isArray(room.deck) ? [...room.deck] : [];
+
+          if (isCorrect) {
+            if (deck.length > 0) {
+              askerHand.push(deck.shift());
+            } else {
+              const randId = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)].id;
+              askerHand.push(randId);
+            }
+          } else {
+            askerHand = askerHand.filter(id => id !== aq.qId);
+          }
+
+          asker.hand = askerHand;
+          room.deck = deck;
+          room.activeQ = null;
+
+          if (askerHand.length === 0) {
+            room.status = "finished";
+            room.winnerName = asker.name;
+          } else {
+            const total = Object.keys(room.players).length;
+            room.turnOrder = (room.turnOrder % total) + 1;
+          }
+          return room;
+        });
+      }, 1800);
+    }
+
+    function renderWinner(data) {
+      stopTimer();
+      showView("winnerView");
+      $("winnerName").textContent = data.winnerName || "فائز";
+      beep(920, 0.35);
+    }
+  </script>
+</body>
+</html>
