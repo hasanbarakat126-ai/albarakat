@@ -217,8 +217,8 @@
       </div>
 
       <div class="row" style="margin-top:14px;">
-        <button id="createRoomBtn">إنشاء غرفة جديدة</button>
-        <button id="joinRoomBtn" class="secondary">الانضمام لغرفة</button>
+        <button id="createRoomBtn" type="button">إنشاء غرفة جديدة</button>
+        <button id="joinRoomBtn" type="button" class="secondary">الانضمام لغرفة</button>
       </div>
     </section>
 
@@ -230,8 +230,8 @@
           <div class="muted" id="roomMetaText"></div>
         </div>
         <div style="text-align:left; flex:0 0 auto;">
-          <button id="copyCodeBtn" class="secondary" style="width:auto;">نسخ الرمز</button>
-          <button id="leaveRoomBtn" class="danger" style="width:auto;">خروج</button>
+          <button id="copyCodeBtn" type="button" class="secondary" style="width:auto;">نسخ الرمز</button>
+          <button id="leaveRoomBtn" type="button" class="danger" style="width:auto;">خروج</button>
         </div>
       </div>
 
@@ -240,9 +240,9 @@
       <div class="players-list" id="playersList"></div>
 
       <div class="row" style="margin-top:14px;">
-        <button id="startGameBtn" class="hidden">ابدأ اللعبة</button>
-        <button id="nextRoundBtn" class="warn hidden">السؤال التالي</button>
-        <button id="skipTurnBtn" class="secondary hidden">تجاوز الدور</button>
+        <button id="startGameBtn" type="button" class="hidden">ابدأ اللعبة</button>
+        <button id="nextRoundBtn" type="button" class="warn hidden">السؤال التالي</button>
+        <button id="skipTurnBtn" type="button" class="secondary hidden">تجاوز الدور</button>
       </div>
 
       <div class="status-bar hidden" id="statusBar"></div>
@@ -279,7 +279,7 @@
               </select>
             </div>
           </div>
-          <button id="sendCustomQBtn" style="margin-top:10px;">إرسال السؤال إلى الخصم</button>
+          <button id="sendCustomQBtn" type="button" style="margin-top:10px;">إرسال السؤال إلى الخصم</button>
         </div>
 
         <div id="challengeAnswerBox" class="hidden" style="margin-top:10px;">
@@ -293,19 +293,19 @@
         <div class="row">
           <h3 style="margin:0;">الدردشة والتفاعلات السريعة</h3>
           <div style="text-align:left; flex:0 0 auto;">
-            <button id="clearChatBtn" class="secondary hidden" style="width:auto;">مسح الدردشة</button>
+            <button id="clearChatBtn" type="button" class="secondary hidden" style="width:auto;">مسح الدردشة</button>
           </div>
         </div>
         <div class="row" style="margin:10px 0;">
-          <button class="secondary quick-react" data-react="أحسنت!">أحسنت!</button>
-          <button class="secondary quick-react" data-react="ممتاز">ممتاز</button>
-          <button class="secondary quick-react" data-react="فكّر أكثر">فكّر أكثر</button>
-          <button class="secondary quick-react" data-react="تحدٍّ قوي">تحدٍّ قوي</button>
+          <button type="button" class="secondary quick-react" data-react="أحسنت!">أحسنت!</button>
+          <button type="button" class="secondary quick-react" data-react="ممتاز">ممتاز</button>
+          <button type="button" class="secondary quick-react" data-react="فكّر أكثر">فكّر أكثر</button>
+          <button type="button" class="secondary quick-react" data-react="تحدٍّ قوي">تحدٍّ قوي</button>
         </div>
         <div class="chat-log" id="chatLog"></div>
         <div class="row">
           <input id="chatInput" type="text" placeholder="اكتب رسالة للاعبين..." maxlength="200" />
-          <button id="sendChatBtn" style="flex:0 0 120px;">إرسال</button>
+          <button id="sendChatBtn" type="button" style="flex:0 0 120px;">إرسال</button>
         </div>
       </div>
     </section>
@@ -326,8 +326,15 @@
       appId: "1:315697568460:web:NmVJOWE4ZGEtMzl5OS00YjE2LTgwNTQtYWQ5YzA5ZTIOGUz"
     };
 
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
+    let db = null;
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      db = firebase.database();
+    } catch (initErr) {
+      console.error("Firebase init error:", initErr);
+    }
 
     // بنك أسئلة مفتوح وقابل للتوسعة (مع تصحيح صياغة سؤال رُسُل)
     const QUESTION_BANK = [
@@ -397,9 +404,22 @@
 
     const el = (id) => document.getElementById(id);
 
-    db.ref(".info/connected").on("value", (snap) => {
-      el("connBadge").textContent = snap.val() ? "متصل بـ Alaab" : "انقطع الاتصال";
-    });
+    function ensureFirebaseReady() {
+      if (!firebaseConfig.apiKey || firebaseConfig.apiKey.includes("PLACEHOLDER")) {
+        throw new Error("مفتاح apiKey في firebaseConfig ما زال عنصراً نائباً؛ ضع مفتاح مشروع alaab-f400c الحقيقي.");
+      }
+      if (!db) {
+        throw new Error("لم يتم تهيئة قاعدة بيانات Firebase Realtime Database.");
+      }
+    }
+
+    if (db) {
+      db.ref(".info/connected").on("value", (snap) => {
+        el("connBadge").textContent = snap.val() ? "متصل بـ Alaab" : "انقطع الاتصال";
+      });
+    } else {
+      el("connBadge").textContent = "تحقق من إعدادات Firebase";
+    }
 
     function generateRoomCode() {
       return String(Math.floor(1000 + Math.random() * 9000));
@@ -415,72 +435,102 @@
     }
 
     async function createRoom() {
-      const name = el("playerName").value.trim() || "المدير";
-      const maxPlayers = Number(el("maxPlayers").value);
-      const mode = el("gameMode").value;
-      const level = el("levelSelect").value;
-      const timerSec = Number(el("timerSec").value);
-      const code = generateRoomCode();
+      const btn = el("createRoomBtn");
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "جاري الإنشاء...";
 
-      const roomPayload = {
-        code,
-        hostUid: uid,
-        maxPlayers,
-        mode,
-        level,
-        timerSec,
-        status: "waiting",
-        round: 0,
-        usedQuestionIds: [],
-        currentQuestion: null,
-        challengeTurnSeat: 1,
-        customQuestion: null,
-        winner: null,
-        players: {
-          [uid]: {
-            name,
-            score: 0,
-            mistakes: 0,
-            seat: 1,
-            joinedAt: Date.now()
+      try {
+        ensureFirebaseReady();
+
+        const name = el("playerName").value.trim() || "المدير";
+        const maxPlayers = Number(el("maxPlayers").value);
+        const mode = el("gameMode").value;
+        const level = el("levelSelect").value;
+        const timerSec = Number(el("timerSec").value);
+        const code = generateRoomCode();
+
+        const roomPayload = {
+          code,
+          hostUid: uid,
+          maxPlayers,
+          mode,
+          level,
+          timerSec,
+          status: "waiting",
+          round: 0,
+          usedQuestionIds: [],
+          currentQuestion: null,
+          challengeTurnSeat: 1,
+          customQuestion: null,
+          winner: null,
+          players: {
+            [uid]: {
+              name,
+              score: 0,
+              mistakes: 0,
+              seat: 1,
+              joinedAt: Date.now()
+            }
           }
-        }
-      };
+        };
 
-      await db.ref("rooms/" + code).set(roomPayload);
-      subscribeRoom(code);
+        await db.ref("rooms/" + code).set(roomPayload);
+        subscribeRoom(code);
+      } catch (err) {
+        console.error("createRoom error:", err);
+        alert("تعذّر إنشاء الغرفة: " + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
     }
 
     async function joinRoom() {
-      const name = el("playerName").value.trim() || "لاعب";
-      const code = el("joinCodeInput").value.trim();
-      if (!/^\d{4}$/.test(code)) {
-        alert("أدخل رمز غرفة مكوّناً من 4 أرقام.");
-        return;
-      }
-      const snap = await db.ref("rooms/" + code).get();
-      if (!snap.exists()) {
-        alert("الغرفة غير موجودة.");
-        return;
-      }
-      const room = snap.val();
-      const players = room.players || {};
-      if (!players[uid] && Object.keys(players).length >= room.maxPlayers) {
-        alert("الغرفة مكتملة.");
-        return;
-      }
-      const usedSeats = new Set(Object.values(players).map((p) => p.seat));
-      let seat = 1;
-      while (usedSeats.has(seat)) seat++;
+      const btn = el("joinRoomBtn");
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "جاري الانضمام...";
 
-      await db.ref(`rooms/${code}/players/${uid}`).update({
-        name,
-        score: players[uid]?.score ?? 0,
-        mistakes: players[uid]?.mistakes ?? 0,
-        seat: players[uid]?.seat ?? seat,
-        joinedAt: Date.now()
-      });
-      subscribeRoom(code);
+      try {
+        ensureFirebaseReady();
+
+        const name = el("playerName").value.trim() || "لاعب";
+        const code = el("joinCodeInput").value.trim();
+        if (!/^\d{4}$/.test(code)) {
+          alert("أدخل رمز غرفة مكوّناً من 4 أرقام.");
+          return;
+        }
+        const snap = await db.ref("rooms/" + code).get();
+        if (!snap.exists()) {
+          alert("الغرفة غير موجودة.");
+          return;
+        }
+        const room = snap.val();
+        const players = room.players || {};
+        if (!players[uid] && Object.keys(players).length >= room.maxPlayers) {
+          alert("الغرفة مكتملة.");
+          return;
+        }
+        const usedSeats = new Set(Object.values(players).map((p) => p.seat));
+        let seat = 1;
+        while (usedSeats.has(seat)) seat++;
+
+        await db.ref(`rooms/${code}/players/${uid}`).update({
+          name,
+          score: players[uid]?.score ?? 0,
+          mistakes: players[uid]?.mistakes ?? 0,
+          seat: players[uid]?.seat ?? seat,
+          joinedAt: Date.now()
+        });
+        subscribeRoom(code);
+      } catch (err) {
+        console.error("joinRoom error:", err);
+        alert("تعذّر الانضمام للغرفة: " + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
     }
 
     function subscribeRoom(code) {
@@ -536,7 +586,6 @@
         return;
       }
 
-      // توزيع الأرقام 1..N عشوائياً
       const seats = shuffle(playersArr.map((_, idx) => idx + 1));
       const updates = {};
       playersArr.forEach(([pid], i) => {
@@ -595,7 +644,6 @@
       const playersCount = Object.keys(latestRoomData.players || {}).length;
       const nextSeat = ((latestRoomData.challengeTurnSeat || 1) % playersCount) + 1;
 
-      // كل 3 جولات نفتح تحدّي «اسأل خصمك» بثلاثة خيارات
       if (nextRoundNum % 3 === 0) {
         await roomRef.update({
           status: "challenge",
@@ -654,7 +702,6 @@
         bar.classList.add("hidden");
       }
 
-      // عرض السؤال العام
       const qArea = el("questionArea");
       if (room.status === "playing" && room.currentQuestion) {
         qArea.classList.remove("hidden");
@@ -669,6 +716,7 @@
 
         q.options.forEach((opt, idx) => {
           const btn = document.createElement("button");
+          btn.type = "button";
           btn.className = "secondary";
           btn.textContent = opt;
           btn.disabled = alreadyAnswered;
@@ -693,7 +741,6 @@
         qArea.classList.add("hidden");
       }
 
-      // عرض تحدّي «اسأل خصمك» (تدوير 1 -> 2 -> ... -> N)
       const cArea = el("customChallengeArea");
       if (room.status === "challenge") {
         cArea.classList.remove("hidden");
@@ -719,6 +766,7 @@
           box.innerHTML = "";
           cq.options.forEach((opt, idx) => {
             const btn = document.createElement("button");
+            btn.type = "button";
             btn.className = "secondary";
             btn.textContent = opt;
             btn.disabled = !isTarget || cq.answered !== undefined;
@@ -739,24 +787,24 @@
       }
     }
 
-    el("createRoomBtn").onclick = createRoom;
-    el("joinRoomBtn").onclick = joinRoom;
-    el("startGameBtn").onclick = startGame;
-    el("nextRoundBtn").onclick = nextRound;
-    el("skipTurnBtn").onclick = nextRound;
+    el("createRoomBtn").addEventListener("click", createRoom);
+    el("joinRoomBtn").addEventListener("click", joinRoom);
+    el("startGameBtn").addEventListener("click", startGame);
+    el("nextRoundBtn").addEventListener("click", nextRound);
+    el("skipTurnBtn").addEventListener("click", nextRound);
 
-    el("copyCodeBtn").onclick = () => {
+    el("copyCodeBtn").addEventListener("click", () => {
       if (currentRoom) navigator.clipboard?.writeText(currentRoom);
-    };
+    });
 
-    el("leaveRoomBtn").onclick = () => {
+    el("leaveRoomBtn").addEventListener("click", () => {
       if (roomRef) roomRef.off();
       currentRoom = null;
       el("roomScreen").classList.add("hidden");
       el("lobbyScreen").classList.remove("hidden");
-    };
+    });
 
-    el("sendCustomQBtn").onclick = async () => {
+    el("sendCustomQBtn").addEventListener("click", async () => {
       const prompt = el("cqText").value.trim();
       const opts = [el("cqOpt0").value.trim(), el("cqOpt1").value.trim(), el("cqOpt2").value.trim()];
       const correctIndex = Number(el("cqCorrect").value);
@@ -769,7 +817,7 @@
       el("cqOpt0").value = "";
       el("cqOpt1").value = "";
       el("cqOpt2").value = "";
-    };
+    });
 
     async function sendChat(text) {
       if (!roomRef || !text.trim()) return;
@@ -777,20 +825,20 @@
       await roomRef.child("chat").push({ sender: name, text: text.trim(), at: Date.now() });
     }
 
-    el("sendChatBtn").onclick = async () => {
+    el("sendChatBtn").addEventListener("click", async () => {
       await sendChat(el("chatInput").value);
       el("chatInput").value = "";
-    };
-
-    document.querySelectorAll(".quick-react").forEach((btn) => {
-      btn.onclick = () => sendChat(btn.dataset.react);
     });
 
-    el("clearChatBtn").onclick = async () => {
+    document.querySelectorAll(".quick-react").forEach((btn) => {
+      btn.addEventListener("click", () => sendChat(btn.dataset.react));
+    });
+
+    el("clearChatBtn").addEventListener("click", async () => {
       if (latestRoomData?.hostUid === uid && roomRef) {
         await roomRef.child("chat").remove();
       }
-    };
+    });
   </script>
 </body>
 </html>
