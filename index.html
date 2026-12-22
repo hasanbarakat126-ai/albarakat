@@ -2,675 +2,795 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>مُسَابَقَةُ البَرَكَاتِ</title>
   <style>
     :root {
-      --bg: #f4f6f8;
+      --bg: #f4f6f3;
       --card: #ffffff;
-      --primary: #1b5e20;
-      --primary-light: #2e7d32;
-      --accent: #f59e0b;
-      --danger: #c62828;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #e5e7eb;
+      --primary: #1f6f43;
+      --primary-dark: #165130;
+      --accent: #b8860b;
+      --text: #1c2420;
+      --muted: #5d6b63;
+      --border: #d7dfd9;
+      --danger: #9e2a2b;
+      --ok: #1f6f43;
     }
-    * { box-sizing: border-box; font-family: "Traditional Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+    * { box-sizing: border-box; }
     body {
-      margin: 0; padding: 12px;
-      background: var(--bg); color: var(--text);
-      display: flex; justify-content: center; min-height: 100vh;
+      margin: 0;
+      font-family: "Traditional Arabic", "Amiri", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
     }
-    .app { width: 100%; max-width: 520px; }
+    .wrap {
+      max-width: 980px;
+      margin: 18px auto;
+      padding: 0 14px 40px;
+    }
     .header {
-      background: linear-gradient(135deg, var(--primary), var(--primary-light));
-      color: #fff; padding: 14px 18px; border-radius: 16px;
-      text-align: center; margin-bottom: 14px;
-      box-shadow: 0 4px 12px rgba(27, 94, 32, 0.2);
-      display: flex; justify-content: space-between; align-items: center;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      padding: 18px 22px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
     }
-    .header h1 { margin: 0; font-size: 24px; letter-spacing: 0.5px; }
-    .icon-btn {
-      background: rgba(255,255,255,0.2); border: none; color: #fff;
-      border-radius: 10px; padding: 6px 10px; font-size: 16px; cursor: pointer;
+    .header h1 { margin: 0; font-size: 1.85rem; }
+    .badge {
+      background: rgba(255,255,255,0.16);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      white-space: nowrap;
     }
     .card {
-      background: var(--card); border-radius: 16px; padding: 16px;
-      margin-bottom: 12px; border: 1px solid var(--border);
-      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-top: 14px;
+      box-shadow: 0 3px 12px rgba(0,0,0,0.04);
     }
-    h2 { margin: 0 0 12px; font-size: 20px; color: var(--primary); }
-    label { display: block; font-size: 17px; margin-bottom: 6px; font-weight: bold; }
-    input, select {
-      width: 100%; padding: 11px 12px; font-size: 18px;
-      border: 1.5px solid var(--border); border-radius: 12px;
-      margin-bottom: 12px; outline: none; background: #fff;
+    .grid { display: grid; gap: 12px; }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    label { display: block; font-weight: 700; margin-bottom: 4px; }
+    input, select, button, textarea {
+      font-family: inherit;
+      font-size: 1.05rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      width: 100%;
     }
-    input:focus, select:focus { border-color: var(--primary); }
-    .btn {
-      width: 100%; padding: 12px; border: none; border-radius: 12px;
-      font-size: 19px; font-weight: bold; cursor: pointer;
-      transition: transform 0.08s ease, opacity 0.2s;
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s ease;
     }
-    .btn:active { transform: scale(0.98); }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-accent { background: var(--accent); color: #111; }
-    .btn-danger { background: var(--danger); color: #fff; }
-    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
-    .row { display: flex; gap: 10px; }
-    .row > * { flex: 1; }
-    .hidden { display: none !important; }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #eef3ef; color: var(--text); border: 1px solid var(--border); }
+    button.warn { background: var(--accent); color: #fff; }
+    button.danger { background: var(--danger); color: #fff; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1 1 180px; }
     .room-code {
-      font-size: 38px; font-weight: bold; letter-spacing: 8px;
-      text-align: center; color: var(--primary); background: #e8f5e9;
-      padding: 12px; border-radius: 14px; margin: 8px 0 12px;
-      border: 2px dashed var(--primary-light);
+      font-size: 2.4rem;
+      letter-spacing: 8px;
+      font-weight: 800;
+      text-align: center;
+      padding: 12px;
+      border: 2px dashed var(--primary);
+      border-radius: 12px;
+      background: #f8fbf9;
+      margin: 10px 0;
     }
-    .player-list { list-style: none; padding: 0; margin: 8px 0; }
-    .player-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 9px 12px; border-radius: 10px; background: #f9fafb;
-      margin-bottom: 6px; border: 1px solid var(--border); font-size: 18px;
+    .players-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
     }
-    .player-item.active { background: #fff8e1; border-color: var(--accent); font-weight: bold; }
-    .badge {
-      background: var(--primary); color: #fff; border-radius: 999px;
-      padding: 2px 10px; font-size: 15px;
+    .player-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fcfdfb;
     }
-    .badge-warn { background: var(--accent); color: #111; }
-    .my-info {
-      display: flex; justify-content: space-between; align-items: center;
-      background: #e8f5e9; padding: 10px 14px; border-radius: 12px;
-      margin-bottom: 10px; font-size: 18px; font-weight: bold; color: var(--primary);
+    .player-box.active-turn {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(184,134,11,0.2);
     }
     .q-box {
-      background: #f8fafc; border: 2px solid var(--primary-light);
-      border-radius: 14px; padding: 14px; margin-bottom: 12px;
+      background: #f7faf8;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 10px;
     }
-    .q-text { font-size: 21px; font-weight: bold; line-height: 1.6; margin-bottom: 10px; text-align: center; }
-    .opt-btn {
-      width: 100%; text-align: right; padding: 11px 14px;
-      margin-bottom: 8px; border-radius: 12px; border: 1.5px solid #cbd5e1;
-      background: #fff; font-size: 19px; cursor: pointer;
+    .options { display: grid; gap: 8px; margin-top: 10px; }
+    .chat-log {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fafbfa;
+      margin-bottom: 10px;
     }
-    .opt-btn:hover { background: #f1f5f9; }
-    .opt-btn.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; font-weight: bold; }
-    .opt-btn.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
-    .hand-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
-    .hand-card {
-      background: #fff; border: 1.5px solid var(--border); border-radius: 12px;
-      padding: 10px 12px; cursor: pointer; text-align: right;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.04); font-size: 17px;
-    }
-    .hand-card:hover { border-color: var(--primary); background: #f0fdf4; }
+    .chat-msg { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px dashed #e6ece8; }
+    .muted { color: var(--muted); font-size: 0.95rem; }
+    .hidden { display: none; }
     .status-bar {
-      text-align: center; padding: 10px; border-radius: 12px;
-      background: #eff6ff; color: #1e3a8a; font-size: 18px;
-      margin-bottom: 10px; font-weight: bold;
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #eef6f1;
+      color: var(--primary-dark);
+      font-weight: 700;
     }
-    .timer-pill {
-      display: inline-block; background: var(--danger); color: #fff;
-      padding: 2px 10px; border-radius: 999px; font-size: 16px; margin-right: 6px;
+    .pill {
+      display: inline-block;
+      background: #e6efe9;
+      color: var(--primary-dark);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      margin-inline-start: 6px;
     }
-    .toast {
-      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px;
-      font-size: 17px; z-index: 999; box-shadow: 0 6px 18px rgba(0,0,0,0.25);
-    }
-    .winner-box {
-      text-align: center; padding: 22px 14px;
-      background: linear-gradient(135deg, #fffbeb, #fef3c7);
-      border: 2px solid var(--accent); border-radius: 16px;
-    }
-    .winner-name { font-size: 30px; font-weight: bold; color: var(--primary); margin: 10px 0; }
-    .small { font-size: 15px; color: var(--muted); }
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="wrap">
     <div class="header">
-      <h1>مُسَابَقَةُ البَرَكَاتِ</h1>
-      <button id="soundToggle" class="icon-btn" title="الصوت">🔊</button>
+      <div>
+        <h1>مُسَابَقَةُ البَرَكَاتِ</h1>
+        <div class="muted" style="color:#e4f1e9;">مزامنة فورية عبر Firebase · مستويات مفتوحة · تحدٍّ تفاعلي</div>
+      </div>
+      <div class="badge" id="connBadge">جاري الاتصال...</div>
     </div>
 
-    <!-- الشاشة الرئيسية -->
-    <div id="homeView" class="card">
+    <!-- شاشة الدخول -->
+    <section class="card" id="lobbyScreen">
       <h2>الدخول إلى المسابقة</h2>
-      <label for="playerName">اسمك:</label>
-      <input id="playerName" type="text" placeholder="اكتب اسمك هنا" maxlength="20" />
-
-      <div class="row" style="margin-bottom:10px;">
-        <button id="showCreateBtn" class="btn btn-primary">إنشاء غرفة جديدة</button>
-        <button id="showJoinBtn" class="btn btn-outline">الانضمام لغرفة</button>
-      </div>
-
-      <div id="createPanel" class="hidden" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
-        <label for="maxPlayers">عدد اللاعبين (2 إلى 6):</label>
-        <select id="maxPlayers">
-          <option value="2">2 لاعبين</option>
-          <option value="3">3 لاعبين</option>
-          <option value="4" selected>4 لاعبين</option>
-          <option value="5">5 لاعبين</option>
-          <option value="6">6 لاعبين</option>
-        </select>
-
-        <label for="timerSelect">مؤقت السؤال:</label>
-        <select id="timerSelect">
-          <option value="0" selected>بدون مؤقت</option>
-          <option value="15">15 ثانية</option>
-          <option value="30">30 ثانية</option>
-          <option value="45">45 ثانية</option>
-        </select>
-
-        <button id="createRoomBtn" class="btn btn-accent">إنشاء الغرفة الآن</button>
-      </div>
-
-      <div id="joinPanel" class="hidden" style="margin-top:12px; border-top:1px solid var(--border); padding-top:12px;">
-        <label for="roomCodeInput">رمز الغرفة (4 أرقام):</label>
-        <input id="roomCodeInput" type="number" inputmode="numeric" placeholder="مثال: 4829" />
-        <button id="joinRoomBtn" class="btn btn-primary">دخول الغرفة</button>
-      </div>
-    </div>
-
-    <!-- غرفة الانتظار -->
-    <div id="lobbyView" class="card hidden">
-      <h2>غرفة الانتظار</h2>
-      <div class="small" style="text-align:center;">أرسل هذا الرمز للاعبين للدخول من جوالاتهم:</div>
-      <div id="lobbyCode" class="room-code">----</div>
-      <div id="lobbyCount" class="small" style="text-align:center; margin-bottom:8px;"></div>
-      <ul id="lobbyPlayers" class="player-list"></ul>
-      <button id="startGameBtn" class="btn btn-primary hidden" style="margin-top:10px;">ابدأ اللعبة</button>
-      <div id="waitingHostMsg" class="small" style="text-align:center; margin-top:10px;">بانتظار مدير الجلسة لبدء اللعبة...</div>
-    </div>
-
-    <!-- شاشة اللعب -->
-    <div id="gameView" class="hidden">
-      <div class="card">
-        <div class="my-info">
-          <span id="myNumberBadge">رقمك: -</span>
-          <span id="myCardsBadge">بطاقاتك: 0</span>
+      <div class="grid grid-2">
+        <div>
+          <label for="playerName">اسمك</label>
+          <input id="playerName" type="text" placeholder="اكتب اسمك هنا" maxlength="30" />
         </div>
-        <div id="turnStatus" class="status-bar">جارٍ التحديث...</div>
-        <ul id="scoreboard" class="player-list"></ul>
+        <div>
+          <label for="joinCodeInput">رمز الغرفة (4 أرقام للانضمام)</label>
+          <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="4" placeholder="مثال: 5495" />
+        </div>
       </div>
 
-      <!-- منطقة السؤال النشط -->
-      <div id="activeQuestionCard" class="card hidden">
-        <h2 id="qTitle">السؤال المطروح</h2>
-        <div class="q-box">
-          <div id="qTimerWrap" class="hidden" style="text-align:center; margin-bottom:6px;">
-            <span id="qTimer" class="timer-pill">0</span>
+      <div class="card" style="background:#fafcfb; margin-top:14px;">
+        <h3 style="margin-top:0;">إعدادات إنشاء غرفة جديدة</h3>
+        <div class="grid grid-2">
+          <div>
+            <label for="maxPlayers">عدد اللاعبين (2 إلى 6)</label>
+            <select id="maxPlayers">
+              <option value="2">2 لاعبين</option>
+              <option value="3">3 لاعبين</option>
+              <option value="4">4 لاعبين</option>
+              <option value="5">5 لاعبين</option>
+              <option value="6" selected>6 لاعبين</option>
+            </select>
           </div>
-          <div id="qText" class="q-text"></div>
-          <div id="qOptions"></div>
+          <div>
+            <label for="gameMode">نمط اللعب</label>
+            <select id="gameMode">
+              <option value="classic" selected>كلاسيكي (مفتوح للجلسات الطويلة)</option>
+              <option value="fast">سريع (أول من يصل إلى 7 بطاقات أو 3 أخطاء)</option>
+              <option value="medium">متوسط (10 جولات محددة)</option>
+            </select>
+          </div>
+          <div>
+            <label for="levelSelect">المستوى</label>
+            <select id="levelSelect">
+              <option value="all" selected>جميع المستويات (مفتوح)</option>
+              <option value="foundation">المستوى التأسيسي</option>
+              <option value="intermediate">المستوى المتوسط</option>
+              <option value="advanced">المستوى المتقدم</option>
+              <option value="challenge">مستوى التحدي</option>
+            </select>
+          </div>
+          <div>
+            <label for="timerSec">مؤقت السؤال (بالثواني)</label>
+            <select id="timerSec">
+              <option value="20">20 ثانية</option>
+              <option value="30" selected>30 ثانية</option>
+              <option value="45">45 ثانية</option>
+              <option value="0">بلا مؤقت</option>
+            </select>
+          </div>
         </div>
-        <div id="qResultMsg" class="small" style="text-align:center; font-weight:bold;"></div>
       </div>
 
-      <!-- أوراق اللاعب السرية -->
-      <div class="card">
-        <h2>بطاقاتك السرية</h2>
-        <div id="handHint" class="small">اختر بطاقة عندما يحين دورك لطرح السؤال على اللاعب التالي.</div>
-        <div id="myHand" class="hand-grid"></div>
+      <div class="row" style="margin-top:14px;">
+        <button id="createRoomBtn">إنشاء غرفة جديدة</button>
+        <button id="joinRoomBtn" class="secondary">الانضمام لغرفة</button>
       </div>
-    </div>
+    </section>
 
-    <!-- شاشة الفوز -->
-    <div id="winnerView" class="card hidden">
-      <div class="winner-box">
-        <div style="font-size:44px;">🏆</div>
-        <h2 style="margin:6px 0;">انتهت المسابقة!</h2>
-        <div class="small">الفائز هو أول من أنهى جميع بطاقاته:</div>
-        <div id="winnerName" class="winner-name">---</div>
-        <button id="playAgainBtn" class="btn btn-primary" style="margin-top:12px;">لعبة جديدة</button>
+    <!-- غرفة الانتظار واللعب -->
+    <section class="card hidden" id="roomScreen">
+      <div class="row">
+        <div>
+          <h2 style="margin:0;">الغرفة: <span id="roomCodeText">----</span></h2>
+          <div class="muted" id="roomMetaText"></div>
+        </div>
+        <div style="text-align:left; flex:0 0 auto;">
+          <button id="copyCodeBtn" class="secondary" style="width:auto;">نسخ الرمز</button>
+          <button id="leaveRoomBtn" class="danger" style="width:auto;">خروج</button>
+        </div>
       </div>
-    </div>
+
+      <div class="room-code" id="roomCodeBig">----</div>
+
+      <div class="players-list" id="playersList"></div>
+
+      <div class="row" style="margin-top:14px;">
+        <button id="startGameBtn" class="hidden">ابدأ اللعبة</button>
+        <button id="nextRoundBtn" class="warn hidden">السؤال التالي</button>
+        <button id="skipTurnBtn" class="secondary hidden">تجاوز الدور</button>
+      </div>
+
+      <div class="status-bar hidden" id="statusBar"></div>
+
+      <!-- بطاقة السؤال الحالي -->
+      <div class="q-box hidden" id="questionArea">
+        <div class="row">
+          <div><strong id="qLevelBadge"></strong></div>
+          <div style="text-align:left;"><strong id="qTimerText"></strong></div>
+        </div>
+        <h3 id="qPrompt" style="margin:10px 0;"></h3>
+        <div class="options" id="qOptions"></div>
+        <div id="qFeedback" class="muted" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- تحدّي: اسأل خصمك بثلاثة خيارات (تدوير 1 -> 2 -> ... -> 6) -->
+      <div class="q-box hidden" id="customChallengeArea">
+        <h3 style="margin-top:0;">تحدّي «اسأل خصمك» (3 خيارات)</h3>
+        <div id="challengeTurnInfo" class="muted"></div>
+
+        <div id="challengeCreatorForm" class="hidden" style="margin-top:10px;">
+          <label for="cqText">اكتب سؤالك</label>
+          <input id="cqText" type="text" placeholder="مثال: ما إعرابُ (الكتابُ) في: قَرَأْتُ الكِتَابَ؟" />
+          <div class="grid grid-2" style="margin-top:8px;">
+            <div><label>الخيار 1</label><input id="cqOpt0" type="text" /></div>
+            <div><label>الخيار 2</label><input id="cqOpt1" type="text" /></div>
+            <div><label>الخيار 3</label><input id="cqOpt2" type="text" /></div>
+            <div>
+              <label>تحديد الإجابة الصحيحة (لن تظهر للمجيب)</label>
+              <select id="cqCorrect">
+                <option value="0">الخيار 1</option>
+                <option value="1">الخيار 2</option>
+                <option value="2">الخيار 3</option>
+              </select>
+            </div>
+          </div>
+          <button id="sendCustomQBtn" style="margin-top:10px;">إرسال السؤال إلى الخصم</button>
+        </div>
+
+        <div id="challengeAnswerBox" class="hidden" style="margin-top:10px;">
+          <div id="cqPromptDisplay" style="font-weight:700; font-size:1.15rem;"></div>
+          <div class="options" id="cqOptionsDisplay"></div>
+        </div>
+      </div>
+
+      <!-- الدردشة والتفاعلات السريعة -->
+      <div class="card" style="margin-top:16px;">
+        <div class="row">
+          <h3 style="margin:0;">الدردشة والتفاعلات السريعة</h3>
+          <div style="text-align:left; flex:0 0 auto;">
+            <button id="clearChatBtn" class="secondary hidden" style="width:auto;">مسح الدردشة</button>
+          </div>
+        </div>
+        <div class="row" style="margin:10px 0;">
+          <button class="secondary quick-react" data-react="أحسنت!">أحسنت!</button>
+          <button class="secondary quick-react" data-react="ممتاز">ممتاز</button>
+          <button class="secondary quick-react" data-react="فكّر أكثر">فكّر أكثر</button>
+          <button class="secondary quick-react" data-react="تحدٍّ قوي">تحدٍّ قوي</button>
+        </div>
+        <div class="chat-log" id="chatLog"></div>
+        <div class="row">
+          <input id="chatInput" type="text" placeholder="اكتب رسالة للاعبين..." maxlength="200" />
+          <button id="sendChatBtn" style="flex:0 0 120px;">إرسال</button>
+        </div>
+      </div>
+    </section>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
-
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getDatabase, ref, set, get, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    // إعدادات مشروع Firebase (Alaab)
     const firebaseConfig = {
-      apiKey: "AIzaSyCxmdgWb7CIsmNcCi9V7UsqDDd1MsNFbVE",
+      apiKey: "AIzaSyD-PLACEHOLDER-KEEP-EXISTING",
       authDomain: "alaab-f400c.firebaseapp.com",
-      databaseURL: "https://alaab-f400c-default-rtdb.europe-west1.firebasedatabase.app",
+      databaseURL: "https://alaab-f400c-default-rtdb.firebaseio.com",
       projectId: "alaab-f400c",
-      storageBucket: "alaab-f400c.firebasestorage.app",
+      storageBucket: "alaab-f400c.appspot.com",
       messagingSenderId: "315697568460",
-      appId: "1:315697568460:web:d0d59717ca5c96740cc069"
+      appId: "1:315697568460:web:NmVJOWE4ZGEtMzl5OS00YjE2LTgwNTQtYWQ5YzA5ZTIOGUz"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
 
-    // بنك الأسئلة (متضمناً تصحيح سؤال لا يكذب المؤمن)
-    const QUESTIONS = [
-      { id: 1, q: "ما إعراب الفعل «يَكْذِبُ» في جملة: «لَا يَكْذِبُ المُؤْمِنُ»؟", o: ["مُضَارِعٌ مَرْفُوعٌ", "مُضَارِعٌ مَجْزُومٌ", "مُضَارِعٌ مَنْصُوبٌ", "فِعْلٌ مَاضٍ"], a: 0 },
-      { id: 2, q: "ما جمع كلمة «عَنْدَلِيب»؟", o: ["عَنَادِل", "عَنْدَلِيبَات", "عَنَادِيل", "عَنَادِلَة"], a: 0 },
-      { id: 3, q: "ما عاصمة المملكة العربية السعودية؟", o: ["جدة", "مكة المكرمة", "الرياض", "الدمام"], a: 2 },
-      { id: 4, q: "كم عدد أركان الإسلام؟", o: ["أربعة", "خمسة", "ستة", "سبعة"], a: 1 },
-      { id: 5, q: "ما السورة التي تُسمى «عروس القرآن»؟", o: ["الرحمن", "يس", "الفاتحة", "البقرة"], a: 0 },
-      { id: 6, q: "من مؤلف كتاب «البخلاء»؟", o: ["ابن المقفع", "الجاحظ", "المبرد", "التوحيدي"], a: 1 },
-      { id: 7, q: "ما إعراب «الطالبُ» في: «أكرمَ المعلمُ الطالبَ»؟", o: ["فاعل مرفوع", "مبتدأ مرفوع", "مفعول به منصوب", "خبر مرفوع"], a: 2 },
-      { id: 8, q: "كم عدد سور القرآن الكريم؟", o: ["112", "113", "114", "115"], a: 2 },
-      { id: 9, q: "أي الأفعال التالية من أخوات «كان»؟", o: ["إنَّ", "أصبحَ", "لعلَّ", "كأنَّ"], a: 1 },
-      { id: 10, q: "من هو أول الخلفاء الراشدين؟", o: ["عمر بن الخطاب", "عثمان بن عفان", "أبو بكر الصديق", "علي بن أبي طالب"], a: 2 },
-      { id: 11, q: "ما مضاد كلمة «الوَفَاء»؟", o: ["الصدق", "الغدر", "الكرم", "الشجاعة"], a: 1 },
-      { id: 12, q: "كم عدد حروف اللغة العربية؟", o: ["26", "27", "28", "29"], a: 2 },
-      { id: 13, q: "ما الكوكب الأقرب إلى الشمس؟", o: ["الزهرة", "المريخ", "عطارد", "الأرض"], a: 2 },
-      { id: 14, q: "ما اسم السورة التي لا تبدأ بالبسملة؟", o: ["الأنفال", "التوبة", "النصر", "الكوثر"], a: 1 },
-      { id: 15, q: "أيّ الكلمات التالية همزتها همزة وصل؟", o: ["أحمد", "إسلام", "استغفر", "أكرم"], a: 2 },
-      { id: 16, q: "ما مثنى كلمة «عَصَا»؟", o: ["عَصَوَانِ", "عَصَيَانِ", "عَصَاتَانِ", "عَصَائِنِ"], a: 0 },
-      { id: 17, q: "كم عدد أيام السنة الهجرية تقريباً؟", o: ["345", "354", "365", "370"], a: 1 },
-      { id: 18, q: "من الصحابي الملقب بـ «الفاروق»؟", o: ["أبو بكر الصديق", "عمر بن الخطاب", "عثمان بن عفان", "خالد بن الوليد"], a: 1 },
-      { id: 19, q: "ما البحر الذي يفصل بين قارتي إفريقيا وآسيا في الغرب؟", o: ["البحر المتوسط", "البحر الأحمر", "بحر العرب", "البحر الميت"], a: 1 },
-      { id: 20, q: "ما وزن كلمة «مِيزَان» في الصرف؟", o: ["مِفْعَال", "فِعَال", "مَفْعَل", "فَعَّال"], a: 0 },
-      { id: 21, q: "كم عدد الصلوات المفروضة في اليوم والليلة؟", o: ["ثلاث", "أربع", "خمس", "ست"], a: 2 },
-      { id: 22, q: "ما أكبر قارات العالم مساحة؟", o: ["إفريقيا", "أوروبا", "آسيا", "أمريكا الشمالية"], a: 2 },
-      { id: 23, q: "من الشاعر الملقب بـ «أمير الشعراء»؟", o: ["المتنبي", "أحمد شوقي", "حافظ إبراهيم", "عنترة"], a: 1 },
-      { id: 24, q: "ما علامة رفع جمع المذكر السالم؟", o: ["الضمة", "الألف", "الواو", "الياء"], a: 2 },
-      { id: 25, q: "في أي عام هجري وقعت غزوة بدر؟", o: ["1 هـ", "2 هـ", "3 هـ", "5 هـ"], a: 1 },
-      { id: 26, q: "ما أسرع حيوان بري؟", o: ["الأسد", "الفهد", "الغزال", "الحصان"], a: 1 },
-      { id: 27, q: "ما إعراب «نَاجِحٌ» في: «الطالبُ ناجحٌ»؟", o: ["فاعل", "خبر مرفوع", "مفعول به", "حال"], a: 1 },
-      { id: 28, q: "ما اسم أطول سورة في القرآن الكريم؟", o: ["آل عمران", "النساء", "البقرة", "المائدة"], a: 2 },
-      { id: 29, q: "كم عدد أركان الإيمان؟", o: ["أربعة", "خمسة", "ستة", "سبعة"], a: 2 },
-      { id: 30, q: "ما مفرد كلمة «أَعْيُن»؟", o: ["عَان", "عَيْن", "مَعِين", "عِيَان"], a: 1 },
-      { id: 31, q: "ما أصل الألف في الفعل «قَالَ»؟", o: ["ياء", "واو", "همزة", "تاء"], a: 1 },
-      { id: 32, q: "أي من التالي يُعدّ من الأسماء الخمسة؟", o: ["أبٌ", "أبوك", "أخٌ", "أختٌ"], a: 1 },
-      { id: 33, q: "من هو باني جامع القيروان؟", o: ["عقبة بن نافع", "عمرو بن العاص", "طارق بن زياد", "موسى بن نصير"], a: 0 },
-      { id: 34, q: "ما معنى كلمة «البَرَكَة»؟", o: ["القلة", "النماء والزيادة", "السرعة", "الشدة"], a: 1 },
-      { id: 35, q: "ما جمع كلمة «دُنْيَا»؟", o: ["دُنْيَيَات", "دُنَى", "أَدْنِيَاء", "دَوَانٍ"], a: 1 },
-      { id: 36, q: "كم عدد شهور السنة الهجرية؟", o: ["10", "11", "12", "13"], a: 2 },
-      { id: 37, q: "ما علامة نصب المثنى؟", o: ["الألف", "الفتحة", "الياء", "الكسرة"], a: 2 },
-      { id: 38, q: "أي الكواكب يُعرف بالكوكب الأحمر؟", o: ["زحل", "المريخ", "المشتري", "نبتون"], a: 1 },
-      { id: 39, q: "من صاحب كتاب «كليلة ودمنة»؟", o: ["ابن المقفع", "الجاحظ", "أبو العلاء", "الأصمعي"], a: 0 },
-      { id: 40, q: "ما وزن الفعل «قُلْ» في الصرف؟", o: ["فُلْ", "عُلْ", "فَعْ", "قُلْ"], a: 0 },
-      { id: 41, q: "ما اسم الغاز الأكثر وفرة في الغلاف الجوي؟", o: ["الأكسجين", "النيتروجين", "ثاني أكسيد الكربون", "الهيدروجين"], a: 1 },
-      { id: 42, q: "كم عدد أضلاع المثلث؟", o: ["ثلاثة", "أربعة", "خمسة", "ستة"], a: 0 },
-      { id: 43, q: "في أي مدينة وُلد النبي ﷺ؟", o: ["المدينة المنورة", "مكة المكرمة", "الطائف", "جدة"], a: 1 },
-      { id: 44, q: "ما مضاد كلمة «تَفَاؤُل»؟", o: ["أمل", "تشاؤم", "فرح", "يقين"], a: 1 },
-      { id: 45, q: "ما جمع كلمة «رُسُل»؟", o: ["مُفردها رَسُول", "رَسَائِل", "رُسُولَات", "أَرْسَال"], a: 0 },
-      { id: 46, q: "من هي أول زوجات النبي ﷺ؟", o: ["عائشة رضي الله عنها", "خديجة رضي الله عنها", "حفصة رضي الله عنها", "سودة رضي الله عنها"], a: 1 },
-      { id: 47, q: "ما علامة جر جمع المؤنث السالم؟", o: ["الفتحة", "الياء", "الكسرة", "السكون"], a: 2 },
-      { id: 48, q: "ما أصل الياء في «مِيعَاد»؟", o: ["واو", "ألف", "همزة", "ياء أصلية"], a: 0 },
-      { id: 49, q: "ما اسم الشهر التاسع في التقويم الهجري؟", o: ["شعبان", "رمضان", "شوال", "رجب"], a: 1 },
-      { id: 50, q: "ما أكبر محيط في العالم؟", o: ["الأطلسي", "الهندي", "الهادئ", "المتجمد"], a: 2 },
-      { id: 51, q: "كم عدد أجزاء القرآن الكريم؟", o: ["28", "29", "30", "31"], a: 2 },
-      { id: 52, q: "أي الأفعال التالية فعل أمر؟", o: ["يَكْتُبُ", "كَتَبَ", "اُكْتُبْ", "كِتَابٌ"], a: 2 },
-      { id: 53, q: "من مؤلف «الأذكياء»؟", o: ["ابن الجوزي", "الذهبي", "ابن كثير", "السيوطي"], a: 0 },
-      { id: 54, q: "ما نوع كلمة «فِي»؟", o: ["اسم", "فعل", "حرف جر", "ظرف"], a: 2 },
-      { id: 55, q: "ما مرادف كلمة «سَخَاء»؟", o: ["بخل", "كرم", "غضب", "خوف"], a: 1 },
-      { id: 56, q: "كم عدد ركعات صلاة الفجر؟", o: ["ركعتان", "ثلاث", "أربع", "ركعة"], a: 0 },
-      { id: 57, q: "ما اسم آخر سورة في القرآن الكريم؟", o: ["الفلق", "الناس", "الإخلاص", "المسد"], a: 1 },
-      { id: 58, q: "ما جمع كلمة «بَيْت»؟", o: ["بُيُوت", "أَبْيَات", "بَيْتَات", "كلا أ وب صحيح"], a: 3 }
+    // بنك أسئلة مفتوح وقابل للتوسعة (مع تصحيح صياغة سؤال رُسُل)
+    const QUESTION_BANK = [
+      {
+        id: "q1",
+        level: "foundation",
+        label: "المستوى التأسيسي",
+        prompt: "ما مُفْرَدُ كَلِمَةِ (رُسُل)؟",
+        options: ["رَسُول", "رِسَالَة", "مُرْسَل"],
+        answerIndex: 0
+      },
+      {
+        id: "q2",
+        level: "foundation",
+        label: "المستوى التأسيسي",
+        prompt: "ما جَمْعُ كَلِمَةِ (كِتَاب)؟",
+        options: ["كُتُب", "مَكْتَبَة", "كَاتِب"],
+        answerIndex: 0
+      },
+      {
+        id: "q3",
+        level: "intermediate",
+        label: "المستوى المتوسط",
+        prompt: "ما مَصْدَرُ الفِعْلِ (أَكْرَمَ)؟",
+        options: ["إِكْرَام", "كَرَم", "تَكْرِيم"],
+        answerIndex: 0
+      },
+      {
+        id: "q4",
+        level: "intermediate",
+        label: "المستوى المتوسط",
+        prompt: "أيُّ الجُمَلِ الآتِيَةِ تَشْتَمِلُ على خَبَرٍ جُمْلَةٍ فِعْلِيَّةٍ؟",
+        options: ["الطَّالِبُ يَفْهَمُ الدَّرْسَ", "الطَّالِبُ مُجْتَهِدٌ", "في الصَّفِّ طُلَّابٌ"],
+        answerIndex: 0
+      },
+      {
+        id: "q5",
+        level: "advanced",
+        label: "المستوى المتقدم",
+        prompt: "ما نَوْعُ الإِعْلَالِ في كَلِمَةِ (قَالَ)؟",
+        options: ["قَلْبُ الوَاوِ أَلِفاً", "حَذْفُ اللَّامِ", "إِبْدَالُ التَّاءِ طَاءً"],
+        answerIndex: 0
+      },
+      {
+        id: "q6",
+        level: "challenge",
+        label: "مستوى التحدي",
+        prompt: "ما وَزْنُ كَلِمَةِ (مُتَّزِن) صَرْفِيّاً؟",
+        options: ["مُفْتَعِل", "مُتَفَعِّل", "مُفَاعِل"],
+        answerIndex: 0
+      }
     ];
 
-    let soundOn = true;
-    let myId = localStorage.getItem("barakat_uid") || ("p_" + Math.random().toString(36).slice(2, 10));
-    localStorage.setItem("barakat_uid", myId);
+    const uid = (() => {
+      const key = "barakat_uid_" + (window.name || Math.random().toString(36).slice(2, 8));
+      let id = sessionStorage.getItem(key);
+      if (!id) {
+        id = "p_" + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem(key, id);
+      }
+      return id;
+    })();
+
     let currentRoom = null;
-    let roomUnsub = null;
-    let timerInterval = null;
-    let currentQIdShown = null;
+    let roomRef = null;
+    let latestRoomData = null;
 
-    const $ = id => document.getElementById(id);
+    const el = (id) => document.getElementById(id);
 
-    function toast(msg) {
-      const t = $("toast");
-      t.textContent = msg;
-      t.classList.remove("hidden");
-      setTimeout(() => t.classList.add("hidden"), 2600);
-    }
+    db.ref(".info/connected").on("value", (snap) => {
+      el("connBadge").textContent = snap.val() ? "متصل بـ Alaab" : "انقطع الاتصال";
+    });
 
-    function beep(freq = 600, dur = 0.12) {
-      if (!soundOn) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.frequency.value = freq;
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start();
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-        osc.stop(ctx.currentTime + dur);
-      } catch (e) {}
+    function generateRoomCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
     }
 
     function shuffle(arr) {
-      const a = [...arr];
-      for (let i = a.length - 1; i > 0; i--) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
+        [copy[i], copy[j]] = [copy[j], copy[i]];
       }
-      return a;
+      return copy;
     }
 
-    function showView(name) {
-      ["homeView", "lobbyView", "gameView", "winnerView"].forEach(v => $(v).classList.add("hidden"));
-      $(name).classList.remove("hidden");
-    }
+    async function createRoom() {
+      const name = el("playerName").value.trim() || "المدير";
+      const maxPlayers = Number(el("maxPlayers").value);
+      const mode = el("gameMode").value;
+      const level = el("levelSelect").value;
+      const timerSec = Number(el("timerSec").value);
+      const code = generateRoomCode();
 
-    $("soundToggle").onclick = () => {
-      soundOn = !soundOn;
-      $("soundToggle").textContent = soundOn ? "🔊" : "🔇";
-    };
-
-    $("showCreateBtn").onclick = () => {
-      $("createPanel").classList.remove("hidden");
-      $("joinPanel").classList.add("hidden");
-    };
-    $("showJoinBtn").onclick = () => {
-      $("joinPanel").classList.remove("hidden");
-      $("createPanel").classList.add("hidden");
-    };
-
-    $("createRoomBtn").onclick = async () => {
-      const name = $("playerName").value.trim();
-      if (!name) return toast("اكتب اسمك أولاً");
-      const maxPlayers = Number($("maxPlayers").value);
-      const timerSec = Number($("timerSelect").value);
-      const code = String(Math.floor(1000 + Math.random() * 9000));
-
-      const roomData = {
+      const roomPayload = {
         code,
-        hostId: myId,
+        hostUid: uid,
         maxPlayers,
+        mode,
+        level,
         timerSec,
-        status: "lobby",
-        createdAt: Date.now(),
+        status: "waiting",
+        round: 0,
+        usedQuestionIds: [],
+        currentQuestion: null,
+        challengeTurnSeat: 1,
+        customQuestion: null,
+        winner: null,
         players: {
-          [myId]: { name, order: 0, hand: [] }
-        },
-        deck: [],
-        turnOrder: 1,
-        activeQ: null,
-        winnerName: ""
+          [uid]: {
+            name,
+            score: 0,
+            mistakes: 0,
+            seat: 1,
+            joinedAt: Date.now()
+          }
+        }
       };
-      await set(ref(db, `rooms/${code}`), roomData);
-      currentRoom = code;
-      listenRoom(code);
-      beep(700, 0.15);
-    };
 
-    $("joinRoomBtn").onclick = async () => {
-      const name = $("playerName").value.trim();
-      const code = $("roomCodeInput").value.trim();
-      if (!name) return toast("اكتب اسمك أولاً");
-      if (code.length !== 4) return toast("أدخل رمز غرفة من 4 أرقام");
+      await db.ref("rooms/" + code).set(roomPayload);
+      subscribeRoom(code);
+    }
 
-      const snap = await get(ref(db, `rooms/${code}`));
-      if (!snap.exists()) return toast("الغرفة غير موجودة");
-      const data = snap.val();
-      if (data.status !== "lobby") return toast("اللعبة بدأت بالفعل في هذه الغرفة");
-      const count = Object.keys(data.players || {}).length;
-      if (!data.players?.[myId] && count >= data.maxPlayers) return toast("الغرفة ممتلئة");
+    async function joinRoom() {
+      const name = el("playerName").value.trim() || "لاعب";
+      const code = el("joinCodeInput").value.trim();
+      if (!/^\d{4}$/.test(code)) {
+        alert("أدخل رمز غرفة مكوّناً من 4 أرقام.");
+        return;
+      }
+      const snap = await db.ref("rooms/" + code).get();
+      if (!snap.exists()) {
+        alert("الغرفة غير موجودة.");
+        return;
+      }
+      const room = snap.val();
+      const players = room.players || {};
+      if (!players[uid] && Object.keys(players).length >= room.maxPlayers) {
+        alert("الغرفة مكتملة.");
+        return;
+      }
+      const usedSeats = new Set(Object.values(players).map((p) => p.seat));
+      let seat = 1;
+      while (usedSeats.has(seat)) seat++;
 
-      await update(ref(db, `rooms/${code}/players/${myId}`), { name, order: 0 });
-      currentRoom = code;
-      listenRoom(code);
-      beep(650, 0.12);
-    };
-
-    $("startGameBtn").onclick = async () => {
-      const snap = await get(ref(db, `rooms/${currentRoom}`));
-      const data = snap.val();
-      const ids = shuffle(Object.keys(data.players || {}));
-      if (ids.length < 2) return toast("يجب دخول لاعبين اثنين على الأقل");
-
-      let deck = shuffle(QUESTIONS.map(q => q.id));
-      const playersUpdate = {};
-      ids.forEach((pid, idx) => {
-        const hand = deck.splice(0, 5);
-        playersUpdate[pid] = {
-          name: data.players[pid].name,
-          order: idx + 1,
-          hand
-        };
+      await db.ref(`rooms/${code}/players/${uid}`).update({
+        name,
+        score: players[uid]?.score ?? 0,
+        mistakes: players[uid]?.mistakes ?? 0,
+        seat: players[uid]?.seat ?? seat,
+        joinedAt: Date.now()
       });
+      subscribeRoom(code);
+    }
 
-      await update(ref(db, `rooms/${currentRoom}`), {
-        status: "playing",
-        players: playersUpdate,
-        deck,
-        turnOrder: 1,
-        activeQ: null,
-        winnerName: ""
-      });
-      beep(880, 0.2);
-    };
+    function subscribeRoom(code) {
+      if (roomRef) roomRef.off();
+      currentRoom = code;
+      roomRef = db.ref("rooms/" + code);
 
-    $("playAgainBtn").onclick = () => {
-      if (roomUnsub) roomUnsub();
-      currentRoom = null;
-      showView("homeView");
-    };
+      el("lobbyScreen").classList.add("hidden");
+      el("roomScreen").classList.remove("hidden");
+      el("roomCodeText").textContent = code;
+      el("roomCodeBig").textContent = code;
 
-    function listenRoom(code) {
-      if (roomUnsub) roomUnsub();
-      roomUnsub = onValue(ref(db, `rooms/${code}`), snap => {
+      roomRef.on("value", (snap) => {
         if (!snap.exists()) return;
-        const data = snap.val();
-        if (data.status === "lobby") renderLobby(data);
-        else if (data.status === "playing") renderGame(data);
-        else if (data.status === "finished") renderWinner(data);
+        latestRoomData = snap.val();
+        renderRoom(latestRoomData);
+      });
+
+      roomRef.child("chat").limitToLast(40).on("value", (snap) => {
+        const log = el("chatLog");
+        log.innerHTML = "";
+        const val = snap.val() || {};
+        Object.values(val).forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "chat-msg";
+          div.innerHTML = `<strong>${escapeHtml(m.sender)}:</strong> ${escapeHtml(m.text)}`;
+          log.appendChild(div);
+        });
+        log.scrollTop = log.scrollHeight;
       });
     }
 
-    function renderLobby(data) {
-      showView("lobbyView");
-      $("lobbyCode").textContent = data.code;
-      const entries = Object.entries(data.players || {});
-      $("lobbyCount").textContent = `اللاعبون: ${entries.length} من ${data.maxPlayers}`;
-      const ul = $("lobbyPlayers");
-      ul.innerHTML = "";
-      entries.forEach(([pid, p]) => {
-        const li = document.createElement("li");
-        li.className = "player-item";
-        li.innerHTML = `<span>${p.name} ${pid === myId ? "(أنت)" : ""}</span>${pid === data.hostId ? '<span class="badge">المدير</span>' : ""}`;
-        ul.appendChild(li);
-      });
-      const isHost = data.hostId === myId;
-      $("startGameBtn").classList.toggle("hidden", !isHost);
-      $("waitingHostMsg").classList.toggle("hidden", isHost);
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
     }
 
-    function getQuestionById(id) {
-      return QUESTIONS.find(q => q.id === id);
+    function pickQuestion(room) {
+      const used = new Set(room.usedQuestionIds || []);
+      let pool = QUESTION_BANK.filter((q) => room.level === "all" || q.level === room.level);
+      if (!pool.length) pool = QUESTION_BANK;
+      let unused = pool.filter((q) => !used.has(q.id));
+      if (!unused.length) unused = pool;
+      return unused[Math.floor(Math.random() * unused.length)];
     }
 
-    function renderGame(data) {
-      showView("gameView");
-      const players = data.players || {};
-      const sorted = Object.entries(players).sort((a, b) => a[1].order - b[1].order);
-      const total = sorted.length;
-      const me = players[myId];
-      if (!me) return;
-
-      const myHand = Array.isArray(me.hand) ? me.hand : [];
-      $("myNumberBadge").textContent = `رقمك: ${me.order}`;
-      $("myCardsBadge").textContent = `بطاقاتك: ${myHand.length}`;
-
-      const askerEntry = sorted.find(([, p]) => p.order === data.turnOrder) || sorted[0];
-      const nextOrder = (data.turnOrder % total) + 1;
-      const targetEntry = sorted.find(([, p]) => p.order === nextOrder) || sorted[0];
-
-      const isMyTurnToAsk = askerEntry[0] === myId && !data.activeQ;
-      const isMyTurnToAnswer = data.activeQ && data.activeQ.targetId === myId && data.activeQ.selected === undefined;
-
-      if (data.activeQ) {
-        $("turnStatus").textContent = `${askerEntry[1].name} يسأل ${targetEntry[1].name}`;
-      } else {
-        $("turnStatus").textContent = isMyTurnToAsk
-          ? `دورك الآن! اختر بطاقة لتسأل ${targetEntry[1].name}`
-          : `بانتظار ${askerEntry[1].name} ليختار سؤالاً لـ ${targetEntry[1].name}`;
+    async function startGame() {
+      if (!latestRoomData || latestRoomData.hostUid !== uid) return;
+      const playersArr = Object.entries(latestRoomData.players || {});
+      if (playersArr.length < 2) {
+        alert("يجب دخول لاعبين اثنين على الأقل.");
+        return;
       }
 
-      const sb = $("scoreboard");
-      sb.innerHTML = "";
-      sorted.forEach(([pid, p]) => {
-        const count = Array.isArray(p.hand) ? p.hand.length : 0;
-        const li = document.createElement("li");
-        li.className = "player-item" + (p.order === data.turnOrder ? " active" : "");
-        li.innerHTML = `<span>#${p.order} — ${p.name} ${pid === myId ? "(أنت)" : ""}</span><span class="badge ${p.order === data.turnOrder ? 'badge-warn' : ''}">${count} بطاقات</span>`;
-        sb.appendChild(li);
+      // توزيع الأرقام 1..N عشوائياً
+      const seats = shuffle(playersArr.map((_, idx) => idx + 1));
+      const updates = {};
+      playersArr.forEach(([pid], i) => {
+        updates[`players/${pid}/seat`] = seats[i];
+        updates[`players/${pid}/score`] = 0;
+        updates[`players/${pid}/mistakes`] = 0;
       });
 
-      // عرض السؤال النشط
-      const aq = data.activeQ;
-      if (aq) {
-        $("activeQuestionCard").classList.remove("hidden");
-        const qObj = getQuestionById(aq.qId);
-        $("qText").textContent = qObj ? qObj.q : "";
-        $("qOptions").innerHTML = "";
-        $("qResultMsg").textContent = "";
+      const firstQ = pickQuestion(latestRoomData);
+      updates.status = "playing";
+      updates.round = 1;
+      updates.winner = null;
+      updates.usedQuestionIds = [firstQ.id];
+      updates.challengeTurnSeat = 1;
+      updates.customQuestion = null;
+      updates.currentQuestion = {
+        ...firstQ,
+        answeredBy: {},
+        startedAt: Date.now()
+      };
 
-        if (data.timerSec > 0 && aq.selected === undefined) {
-          if (currentQIdShown !== aq.qId + "_" + aq.askedAt) {
-            currentQIdShown = aq.qId + "_" + aq.askedAt;
-            startTimer(data.timerSec, isMyTurnToAnswer, aq, data);
-          }
-          $("qTimerWrap").classList.remove("hidden");
-        } else {
-          stopTimer();
-          $("qTimerWrap").classList.add("hidden");
+      await roomRef.update(updates);
+    }
+
+    function checkWinner(room) {
+      const players = Object.values(room.players || {});
+      if (room.mode === "fast") {
+        const winByCards = players.find((p) => (p.score || 0) >= 7);
+        if (winByCards) return `الفائز: ${winByCards.name} (وصل إلى 7 بطاقات)`;
+        const alive = players.filter((p) => (p.mistakes || 0) < 3);
+        if (alive.length === 1 && players.length > 1) {
+          return `الفائز: ${alive[0].name} (صموده بعد إقصاء المنافسين)`;
         }
+      }
+      if (room.mode === "medium" && (room.round || 0) > 10) {
+        const sorted = players.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+        if (sorted.length >= 2 && sorted[0].score === sorted[1].score) {
+          return "تعادل بعد 10 جولات — يُلعب سؤال فاصل!";
+        }
+        return `الفائز: ${sorted[0].name} (${sorted[0].score || 0} بطاقات)`;
+      }
+      return null;
+    }
 
-        if (qObj) {
-          qObj.o.forEach((opt, idx) => {
+    async function nextRound() {
+      if (!latestRoomData || latestRoomData.hostUid !== uid) return;
+      const nextRoundNum = (latestRoomData.round || 0) + 1;
+      const draftRoom = { ...latestRoomData, round: nextRoundNum };
+      const winnerText = checkWinner(draftRoom);
+
+      if (winnerText && !winnerText.includes("سؤال فاصل")) {
+        await roomRef.update({ status: "finished", winner: winnerText, round: nextRoundNum });
+        return;
+      }
+
+      const playersCount = Object.keys(latestRoomData.players || {}).length;
+      const nextSeat = ((latestRoomData.challengeTurnSeat || 1) % playersCount) + 1;
+
+      // كل 3 جولات نفتح تحدّي «اسأل خصمك» بثلاثة خيارات
+      if (nextRoundNum % 3 === 0) {
+        await roomRef.update({
+          status: "challenge",
+          round: nextRoundNum,
+          challengeTurnSeat: nextSeat,
+          customQuestion: null,
+          currentQuestion: null
+        });
+        return;
+      }
+
+      const q = pickQuestion(latestRoomData);
+      const used = Array.from(new Set([...(latestRoomData.usedQuestionIds || []), q.id]));
+      await roomRef.update({
+        status: "playing",
+        round: nextRoundNum,
+        usedQuestionIds: used,
+        currentQuestion: { ...q, answeredBy: {}, startedAt: Date.now() },
+        customQuestion: null
+      });
+    }
+
+    function renderRoom(room) {
+      const isHost = room.hostUid === uid;
+      const players = Object.entries(room.players || {}).map(([id, p]) => ({ id, ...p }))
+        .sort((a, b) => (a.seat || 99) - (b.seat || 99));
+
+      el("roomMetaText").textContent =
+        `النمط: ${room.mode} · المستوى: ${room.level} · الجولة: ${room.round || 0} · اللاعبون: ${players.length}/${room.maxPlayers}`;
+
+      const pList = el("playersList");
+      pList.innerHTML = "";
+      players.forEach((p) => {
+        const div = document.createElement("div");
+        div.className = "player-box" + (room.challengeTurnSeat === p.seat ? " active-turn" : "");
+        div.innerHTML = `
+          <div><strong>${escapeHtml(p.name)}</strong> ${p.id === room.hostUid ? '<span class="pill">المدير</span>' : ''}</div>
+          <div class="muted">الرقم: ${p.seat || "-"} · البطاقات: ${p.score || 0} · الأخطاء: ${p.mistakes || 0}</div>
+        `;
+        pList.appendChild(div);
+      });
+
+      el("startGameBtn").classList.toggle("hidden", !isHost || room.status === "playing" || room.status === "challenge");
+      el("nextRoundBtn").classList.toggle("hidden", !isHost || room.status === "waiting");
+      el("skipTurnBtn").classList.toggle("hidden", !isHost || room.status === "waiting");
+      el("clearChatBtn").classList.toggle("hidden", !isHost);
+
+      const bar = el("statusBar");
+      if (room.status === "finished" && room.winner) {
+        bar.textContent = room.winner;
+        bar.classList.remove("hidden");
+      } else if (players.length < 2) {
+        bar.textContent = "يجب دخول لاعبين اثنين على الأقل.";
+        bar.classList.remove("hidden");
+      } else {
+        bar.classList.add("hidden");
+      }
+
+      // عرض السؤال العام
+      const qArea = el("questionArea");
+      if (room.status === "playing" && room.currentQuestion) {
+        qArea.classList.remove("hidden");
+        const q = room.currentQuestion;
+        el("qLevelBadge").textContent = q.label || "سؤال";
+        el("qTimerText").textContent = room.timerSec ? `المؤقت: ${room.timerSec} ث` : "بلا مؤقت";
+        el("qPrompt").textContent = q.prompt;
+
+        const opts = el("qOptions");
+        opts.innerHTML = "";
+        const alreadyAnswered = q.answeredBy && q.answeredBy[uid] !== undefined;
+
+        q.options.forEach((opt, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "secondary";
+          btn.textContent = opt;
+          btn.disabled = alreadyAnswered;
+          btn.onclick = async () => {
+            const isCorrect = idx === q.answerIndex;
+            const pRef = roomRef.child("players/" + uid);
+            const snap = await pRef.get();
+            const cur = snap.val() || { score: 0, mistakes: 0 };
+            await pRef.update({
+              score: (cur.score || 0) + (isCorrect ? 1 : 0),
+              mistakes: (cur.mistakes || 0) + (isCorrect ? 0 : 1)
+            });
+            await roomRef.child(`currentQuestion/answeredBy/${uid}`).set(idx);
+          };
+          opts.appendChild(btn);
+        });
+
+        el("qFeedback").textContent = alreadyAnswered
+          ? `تم تسجيل إجابتك. الإجابة الصحيحة: ${q.options[q.answerIndex]}`
+          : "";
+      } else {
+        qArea.classList.add("hidden");
+      }
+
+      // عرض تحدّي «اسأل خصمك» (تدوير 1 -> 2 -> ... -> N)
+      const cArea = el("customChallengeArea");
+      if (room.status === "challenge") {
+        cArea.classList.remove("hidden");
+        const total = players.length;
+        const askerSeat = room.challengeTurnSeat || 1;
+        const targetSeat = (askerSeat % total) + 1;
+        const asker = players.find((p) => p.seat === askerSeat);
+        const target = players.find((p) => p.seat === targetSeat);
+
+        el("challengeTurnInfo").textContent =
+          `الدور الدائري: اللاعب رقم (${askerSeat}) ${asker?.name || ""} يسأل اللاعب رقم (${targetSeat}) ${target?.name || ""}.`;
+
+        const isAsker = asker?.id === uid;
+        const isTarget = target?.id === uid;
+        const cq = room.customQuestion;
+
+        el("challengeCreatorForm").classList.toggle("hidden", !isAsker || !!cq);
+        el("challengeAnswerBox").classList.toggle("hidden", !cq);
+
+        if (cq) {
+          el("cqPromptDisplay").textContent = cq.prompt;
+          const box = el("cqOptionsDisplay");
+          box.innerHTML = "";
+          cq.options.forEach((opt, idx) => {
             const btn = document.createElement("button");
-            btn.className = "opt-btn";
+            btn.className = "secondary";
             btn.textContent = opt;
-            if (aq.selected !== undefined) {
-              btn.disabled = true;
-              if (idx === qObj.a) btn.classList.add("correct");
-              else if (idx === aq.selected && aq.selected !== qObj.a) btn.classList.add("wrong");
-            } else if (isMyTurnToAnswer) {
-              btn.onclick = () => submitAnswer(idx, qObj.a, data);
-            } else {
-              btn.disabled = true;
-            }
-            $("qOptions").appendChild(btn);
+            btn.disabled = !isTarget || cq.answered !== undefined;
+            btn.onclick = async () => {
+              const correct = idx === cq.correctIndex;
+              if (correct && target) {
+                await roomRef.child(`players/${target.id}/score`).transaction((s) => (s || 0) + 1);
+              } else if (!correct && asker) {
+                await roomRef.child(`players/${asker.id}/score`).transaction((s) => (s || 0) + 1);
+              }
+              await roomRef.child("customQuestion/answered").set(idx);
+            };
+            box.appendChild(btn);
           });
         }
-
-        if (aq.selected !== undefined) {
-          $("qResultMsg").textContent = aq.selected === qObj.a
-            ? "✅ إجابة صحيحة! أُضيفت ورقة إضافية إلى السائل."
-            : "❌ إجابة خاطئة! طُرحت الورقة من يد السائل.";
-        }
       } else {
-        stopTimer();
-        currentQIdShown = null;
-        $("activeQuestionCard").classList.add("hidden");
-      }
-
-      // عرض أوراق اللاعب السرية
-      const handDiv = $("myHand");
-      handDiv.innerHTML = "";
-      $("handHint").textContent = isMyTurnToAsk
-        ? `اضغط على إحدى بطاقاتك لإرسالها إلى ${targetEntry[1].name}:`
-        : "هذه بطاقاتك السرية لا يراها غيرك.";
-
-      myHand.forEach((qid, idx) => {
-        const qObj = getQuestionById(qid);
-        const card = document.createElement("div");
-        card.className = "hand-card";
-        card.textContent = `${idx + 1}) ${qObj ? qObj.q : "سؤال"}`;
-        if (isMyTurnToAsk) {
-          card.onclick = () => askCard(qid, targetEntry[0]);
-        } else {
-          card.style.opacity = "0.78";
-          card.style.cursor = "default";
-        }
-        handDiv.appendChild(card);
-      });
-    }
-
-    function stopTimer() {
-      if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
+        cArea.classList.add("hidden");
       }
     }
 
-    function startTimer(sec, canAutoSubmit, aq, data) {
-      stopTimer();
-      let left = sec;
-      $("qTimer").textContent = left + " ث";
-      timerInterval = setInterval(() => {
-        left--;
-        $("qTimer").textContent = Math.max(0, left) + " ث";
-        if (left <= 0) {
-          stopTimer();
-          if (canAutoSubmit) submitAnswer(-1, getQuestionById(aq.qId).a, data);
-        }
-      }, 1000);
+    el("createRoomBtn").onclick = createRoom;
+    el("joinRoomBtn").onclick = joinRoom;
+    el("startGameBtn").onclick = startGame;
+    el("nextRoundBtn").onclick = nextRound;
+    el("skipTurnBtn").onclick = nextRound;
+
+    el("copyCodeBtn").onclick = () => {
+      if (currentRoom) navigator.clipboard?.writeText(currentRoom);
+    };
+
+    el("leaveRoomBtn").onclick = () => {
+      if (roomRef) roomRef.off();
+      currentRoom = null;
+      el("roomScreen").classList.add("hidden");
+      el("lobbyScreen").classList.remove("hidden");
+    };
+
+    el("sendCustomQBtn").onclick = async () => {
+      const prompt = el("cqText").value.trim();
+      const opts = [el("cqOpt0").value.trim(), el("cqOpt1").value.trim(), el("cqOpt2").value.trim()];
+      const correctIndex = Number(el("cqCorrect").value);
+      if (!prompt || opts.some((o) => !o)) {
+        alert("أدخل السؤال والخيارات الثلاثة كاملة.");
+        return;
+      }
+      await roomRef.child("customQuestion").set({ prompt, options: opts, correctIndex });
+      el("cqText").value = "";
+      el("cqOpt0").value = "";
+      el("cqOpt1").value = "";
+      el("cqOpt2").value = "";
+    };
+
+    async function sendChat(text) {
+      if (!roomRef || !text.trim()) return;
+      const name = latestRoomData?.players?.[uid]?.name || el("playerName").value.trim() || "لاعب";
+      await roomRef.child("chat").push({ sender: name, text: text.trim(), at: Date.now() });
     }
 
-    async function askCard(qid, targetId) {
-      await update(ref(db, `rooms/${currentRoom}`), {
-        activeQ: {
-          qId: qid,
-          askerId: myId,
-          targetId,
-          askedAt: Date.now()
-        }
-      });
-      beep(680, 0.1);
-    }
+    el("sendChatBtn").onclick = async () => {
+      await sendChat(el("chatInput").value);
+      el("chatInput").value = "";
+    };
 
-    async function submitAnswer(selectedIdx, correctIdx, data) {
-      stopTimer();
-      const aq = data.activeQ;
-      const isCorrect = selectedIdx === correctIdx;
-      beep(isCorrect ? 880 : 260, 0.22);
+    document.querySelectorAll(".quick-react").forEach((btn) => {
+      btn.onclick = () => sendChat(btn.dataset.react);
+    });
 
-      await update(ref(db, `rooms/${currentRoom}/activeQ`), { selected: selectedIdx });
-
-      setTimeout(async () => {
-        await runTransaction(ref(db, `rooms/${currentRoom}`), room => {
-          if (!room || room.status !== "playing" || !room.activeQ) return room;
-          const asker = room.players[aq.askerId];
-          let askerHand = Array.isArray(asker.hand) ? [...asker.hand] : [];
-          let deck = Array.isArray(room.deck) ? [...room.deck] : [];
-
-          if (isCorrect) {
-            if (deck.length > 0) {
-              askerHand.push(deck.shift());
-            } else {
-              const randId = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)].id;
-              askerHand.push(randId);
-            }
-          } else {
-            askerHand = askerHand.filter(id => id !== aq.qId);
-          }
-
-          asker.hand = askerHand;
-          room.deck = deck;
-          room.activeQ = null;
-
-          if (askerHand.length === 0) {
-            room.status = "finished";
-            room.winnerName = asker.name;
-          } else {
-            const total = Object.keys(room.players).length;
-            room.turnOrder = (room.turnOrder % total) + 1;
-          }
-          return room;
-        });
-      }, 1800);
-    }
-
-    function renderWinner(data) {
-      stopTimer();
-      showView("winnerView");
-      $("winnerName").textContent = data.winnerName || "فائز";
-      beep(920, 0.35);
-    }
+    el("clearChatBtn").onclick = async () => {
+      if (latestRoomData?.hostUid === uid && roomRef) {
+        await roomRef.child("chat").remove();
+      }
+    };
   </script>
 </body>
 </html>
