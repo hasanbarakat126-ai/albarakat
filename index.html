@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مُسَابَقَةُ البَرَكَاتِ</title>
+  <title>مسابقة البركات</title>
   <style>
     :root {
       --bg: #f4f6f3;
@@ -14,299 +14,186 @@
       --text: #1c2420;
       --muted: #5d6b63;
       --border: #d7dfd9;
-      --danger: #9e2a2b;
-      --ok: #1f6f43;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: "Traditional Arabic", "Amiri", Tahoma, Arial, sans-serif;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.65;
+      line-height: 1.6;
     }
     .wrap {
-      max-width: 980px;
-      margin: 18px auto;
-      padding: 0 14px 40px;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 18px;
     }
-    .header {
+    header {
       background: linear-gradient(135deg, var(--primary), var(--primary-dark));
       color: #fff;
-      padding: 18px 22px;
-      border-radius: 14px;
+      border-radius: 16px;
+      padding: 18px 20px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
     }
-    .header h1 { margin: 0; font-size: 1.85rem; }
-    .badge {
-      background: rgba(255,255,255,0.16);
+    header h1 { margin: 0; font-size: 1.35rem; }
+    .status-badge {
       padding: 6px 12px;
       border-radius: 999px;
-      font-size: 0.95rem;
-      white-space: nowrap;
+      font-size: 0.9rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
     }
+    .status-badge.ok { background: #dcfce7; color: var(--ok); border-color: #86efac; }
+    .status-badge.warn { background: #fef3c7; color: var(--warn); border-color: #fcd34d; }
+    .status-badge.err { background: #fee2e2; color: var(--err); border-color: #fca5a5; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 18px;
-      margin-top: 14px;
-      box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
     }
-    .grid { display: grid; gap: 12px; }
-    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-    label { display: block; font-weight: 700; margin-bottom: 4px; }
-    input, select, button, textarea {
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    input, select, button {
       font-family: inherit;
-      font-size: 1.05rem;
+      font-size: 1rem;
       border-radius: 10px;
       border: 1px solid var(--border);
-      padding: 10px 12px;
-      width: 100%;
+      padding: 10px 14px;
     }
+    input, select { flex: 1; min-width: 160px; background: #fff; }
     button {
+      cursor: pointer;
       background: var(--primary);
       color: #fff;
       border: none;
       font-weight: 700;
-      cursor: pointer;
-      transition: 0.15s ease;
     }
     button:hover { background: var(--primary-dark); }
-    button.secondary { background: #eef3ef; color: var(--text); border: 1px solid var(--border); }
-    button.warn { background: var(--accent); color: #fff; }
-    button.danger { background: var(--danger); color: #fff; }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .row > * { flex: 1 1 180px; }
-    .room-code {
-      font-size: 2.4rem;
-      letter-spacing: 8px;
-      font-weight: 800;
-      text-align: center;
-      padding: 12px;
-      border: 2px dashed var(--primary);
+    button.secondary {
+      background: #eef3f0;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover { background: #e2ebe5; }
+    .hint {
+      font-size: 0.92rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .error-box {
+      display: none;
+      background: #fef2f2;
+      color: var(--err);
+      border: 1px solid #fecaca;
       border-radius: 12px;
-      background: #f8fbf9;
-      margin: 10px 0;
-    }
-    .players-list {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 10px;
+      padding: 12px 14px;
       margin-top: 10px;
+      font-size: 0.95rem;
     }
-    .player-box {
+    .question-box {
+      background: #f8faf9;
+      border-right: 4px solid var(--accent);
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .scores {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .score-card {
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 12px;
+      text-align: center;
       background: #fcfdfb;
     }
-    .player-box.active-turn {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(184,134,11,0.2);
-    }
-    .q-box {
-      background: #f7faf8;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-top: 10px;
-    }
-    .options { display: grid; gap: 8px; margin-top: 10px; }
+    .score-num { font-size: 1.5rem; font-weight: 800; color: var(--primary-dark); }
     .chat-log {
-      max-height: 240px;
+      max-height: 200px;
       overflow-y: auto;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 10px;
       background: #fafbfa;
       margin-bottom: 10px;
     }
-    .chat-msg { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px dashed #e6ece8; }
-    .muted { color: var(--muted); font-size: 0.95rem; }
+    .chat-msg { margin-bottom: 6px; font-size: 0.95rem; }
     .hidden { display: none; }
-    .status-bar {
-      margin-top: 10px;
-      padding: 10px 14px;
-      border-radius: 10px;
-      background: #eef6f1;
-      color: var(--primary-dark);
-      font-weight: 700;
-    }
-    .pill {
-      display: inline-block;
-      background: #e6efe9;
-      color: var(--primary-dark);
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      margin-inline-start: 6px;
-    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="header">
+    <header>
       <div>
-        <h1>مُسَابَقَةُ البَرَكَاتِ</h1>
-        <div class="muted" style="color:#e4f1e9;">مزامنة فورية عبر Firebase · مستويات مفتوحة · تحدٍّ تفاعلي</div>
+        <h1>مسابقة البركات</h1>
+        <div id="roomLabel" style="font-size:0.9rem; opacity:0.9;">غير متصل بغرفة</div>
       </div>
-      <div class="badge" id="connBadge">جاري الاتصال...</div>
-    </div>
+      <div id="connBadge" class="status-badge warn">جاري الاتصال...</div>
+    </header>
 
-    <!-- شاشة الدخول -->
-    <section class="card" id="lobbyScreen">
-      <h2>الدخول إلى المسابقة</h2>
-      <div class="grid grid-2">
-        <div>
-          <label for="playerName">اسمك</label>
-          <input id="playerName" type="text" placeholder="اكتب اسمك هنا" maxlength="30" />
-        </div>
-        <div>
-          <label for="joinCodeInput">رمز الغرفة (4 أرقام للانضمام)</label>
-          <input id="joinCodeInput" type="text" inputmode="numeric" maxlength="4" placeholder="مثال: 5495" />
-        </div>
+    <section id="lobbyCard" class="card">
+      <h2>الدخول إلى غرفة اللعب</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="playerName" type="text" placeholder="اسم اللاعب (مثال: بركات)" maxlength="24" />
+        <input id="roomCode" type="text" placeholder="رمز الغرفة (مثال: AB12)" maxlength="8" style="text-transform:uppercase;" />
       </div>
-
-      <div class="card" style="background:#fafcfb; margin-top:14px;">
-        <h3 style="margin-top:0;">إعدادات إنشاء غرفة جديدة</h3>
-        <div class="grid grid-2">
-          <div>
-            <label for="maxPlayers">عدد اللاعبين (2 إلى 6)</label>
-            <select id="maxPlayers">
-              <option value="2">2 لاعبين</option>
-              <option value="3">3 لاعبين</option>
-              <option value="4">4 لاعبين</option>
-              <option value="5">5 لاعبين</option>
-              <option value="6" selected>6 لاعبين</option>
-            </select>
-          </div>
-          <div>
-            <label for="gameMode">نمط اللعب</label>
-            <select id="gameMode">
-              <option value="classic" selected>كلاسيكي (مفتوح للجلسات الطويلة)</option>
-              <option value="fast">سريع (أول من يصل إلى 7 بطاقات أو 3 أخطاء)</option>
-              <option value="medium">متوسط (10 جولات محددة)</option>
-            </select>
-          </div>
-          <div>
-            <label for="levelSelect">المستوى</label>
-            <select id="levelSelect">
-              <option value="all" selected>جميع المستويات (مفتوح)</option>
-              <option value="foundation">المستوى التأسيسي</option>
-              <option value="intermediate">المستوى المتوسط</option>
-              <option value="advanced">المستوى المتقدم</option>
-              <option value="challenge">مستوى التحدي</option>
-            </select>
-          </div>
-          <div>
-            <label for="timerSec">مؤقت السؤال (بالثواني)</label>
-            <select id="timerSec">
-              <option value="20">20 ثانية</option>
-              <option value="30" selected>30 ثانية</option>
-              <option value="45">45 ثانية</option>
-              <option value="0">بلا مؤقت</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="row" style="margin-top:14px;">
+      <div class="row">
         <button id="createRoomBtn" type="button">إنشاء غرفة جديدة</button>
-        <button id="joinRoomBtn" type="button" class="secondary">الانضمام لغرفة</button>
+        <button id="joinRoomBtn" type="button" class="secondary">انضمام إلى الغرفة</button>
       </div>
+      <div id="errorBox" class="error-box"></div>
+      <div class="hint">إذا استمر التنبيه على «جاري الاتصال»، فراجع قواعد القراءة والكتابة (Rules) في Firebase Realtime Database للمشروع <strong>alaab-f400c</strong>.</div>
     </section>
 
-    <!-- غرفة الانتظار واللعب -->
-    <section class="card hidden" id="roomScreen">
+    <section id="gameCard" class="card hidden">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div><strong>رمز الغرفة:</strong> <span id="activeRoomCode">-</span></div>
+        <button id="leaveRoomBtn" type="button" class="secondary">خروج</button>
+      </div>
+
+      <div class="question-box">
+        <div id="qCategory" style="font-size:0.85rem; color:var(--accent); font-weight:700;"></div>
+        <div id="qText" style="font-size:1.15rem; font-weight:700; margin:4px 0 10px;"></div>
+        <div id="optionsBox" class="row"></div>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;">
+        <button id="nextQuestionBtn" type="button">السؤال التالي</button>
+        <button id="resetScoresBtn" type="button" class="secondary">تصفير النقاط</button>
+      </div>
+
+      <div id="scoresBox" class="scores"></div>
+
+      <h3 style="margin-top:16px;">دردشة سريعة</h3>
+      <div id="chatLog" class="chat-log"></div>
       <div class="row">
-        <div>
-          <h2 style="margin:0;">الغرفة: <span id="roomCodeText">----</span></h2>
-          <div class="muted" id="roomMetaText"></div>
-        </div>
-        <div style="text-align:left; flex:0 0 auto;">
-          <button id="copyCodeBtn" type="button" class="secondary" style="width:auto;">نسخ الرمز</button>
-          <button id="leaveRoomBtn" type="button" class="danger" style="width:auto;">خروج</button>
-        </div>
+        <button type="button" class="secondary quick" data-msg="أحسنت!">أحسنت!</button>
+        <button type="button" class="secondary quick" data-msg="بالتوفيق">بالتوفيق</button>
+        <button type="button" class="secondary quick" data-msg="سؤال جميل">سؤال جميل</button>
+        <button type="button" class="secondary quick" data-msg="ننتظر دورك">ننتظر دورك</button>
       </div>
-
-      <div class="room-code" id="roomCodeBig">----</div>
-
-      <div class="players-list" id="playersList"></div>
-
-      <div class="row" style="margin-top:14px;">
-        <button id="startGameBtn" type="button" class="hidden">ابدأ اللعبة</button>
-        <button id="nextRoundBtn" type="button" class="warn hidden">السؤال التالي</button>
-        <button id="skipTurnBtn" type="button" class="secondary hidden">تجاوز الدور</button>
-      </div>
-
-      <div class="status-bar hidden" id="statusBar"></div>
-
-      <!-- بطاقة السؤال الحالي -->
-      <div class="q-box hidden" id="questionArea">
-        <div class="row">
-          <div><strong id="qLevelBadge"></strong></div>
-          <div style="text-align:left;"><strong id="qTimerText"></strong></div>
-        </div>
-        <h3 id="qPrompt" style="margin:10px 0;"></h3>
-        <div class="options" id="qOptions"></div>
-        <div id="qFeedback" class="muted" style="margin-top:10px;"></div>
-      </div>
-
-      <!-- تحدّي: اسأل خصمك بثلاثة خيارات (تدوير 1 -> 2 -> ... -> 6) -->
-      <div class="q-box hidden" id="customChallengeArea">
-        <h3 style="margin-top:0;">تحدّي «اسأل خصمك» (3 خيارات)</h3>
-        <div id="challengeTurnInfo" class="muted"></div>
-
-        <div id="challengeCreatorForm" class="hidden" style="margin-top:10px;">
-          <label for="cqText">اكتب سؤالك</label>
-          <input id="cqText" type="text" placeholder="مثال: ما إعرابُ (الكتابُ) في: قَرَأْتُ الكِتَابَ؟" />
-          <div class="grid grid-2" style="margin-top:8px;">
-            <div><label>الخيار 1</label><input id="cqOpt0" type="text" /></div>
-            <div><label>الخيار 2</label><input id="cqOpt1" type="text" /></div>
-            <div><label>الخيار 3</label><input id="cqOpt2" type="text" /></div>
-            <div>
-              <label>تحديد الإجابة الصحيحة (لن تظهر للمجيب)</label>
-              <select id="cqCorrect">
-                <option value="0">الخيار 1</option>
-                <option value="1">الخيار 2</option>
-                <option value="2">الخيار 3</option>
-              </select>
-            </div>
-          </div>
-          <button id="sendCustomQBtn" type="button" style="margin-top:10px;">إرسال السؤال إلى الخصم</button>
-        </div>
-
-        <div id="challengeAnswerBox" class="hidden" style="margin-top:10px;">
-          <div id="cqPromptDisplay" style="font-weight:700; font-size:1.15rem;"></div>
-          <div class="options" id="cqOptionsDisplay"></div>
-        </div>
-      </div>
-
-      <!-- الدردشة والتفاعلات السريعة -->
-      <div class="card" style="margin-top:16px;">
-        <div class="row">
-          <h3 style="margin:0;">الدردشة والتفاعلات السريعة</h3>
-          <div style="text-align:left; flex:0 0 auto;">
-            <button id="clearChatBtn" type="button" class="secondary hidden" style="width:auto;">مسح الدردشة</button>
-          </div>
-        </div>
-        <div class="row" style="margin:10px 0;">
-          <button type="button" class="secondary quick-react" data-react="أحسنت!">أحسنت!</button>
-          <button type="button" class="secondary quick-react" data-react="ممتاز">ممتاز</button>
-          <button type="button" class="secondary quick-react" data-react="فكّر أكثر">فكّر أكثر</button>
-          <button type="button" class="secondary quick-react" data-react="تحدٍّ قوي">تحدٍّ قوي</button>
-        </div>
-        <div class="chat-log" id="chatLog"></div>
-        <div class="row">
-          <input id="chatInput" type="text" placeholder="اكتب رسالة للاعبين..." maxlength="200" />
-          <button id="sendChatBtn" type="button" style="flex:0 0 120px;">إرسال</button>
-        </div>
+      <div class="row" style="margin-top:8px;">
+        <input id="chatInput" type="text" placeholder="اكتب رسالة قصيرة..." maxlength="120" />
+        <button id="sendChatBtn" type="button">إرسال</button>
       </div>
     </section>
   </div>
@@ -316,7 +203,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
     // إعدادات مشروع Firebase (Alaab)
-const firebaseConfig = {
+    const firebaseConfig = {
       apiKey: "AIzaSyCxmdgWb7CIsmNcc19V7UsqDDd1MsnFbVE",
       authDomain: "alaab-f400c.firebaseapp.com",
       databaseURL: "https://alaab-f400c-default-rtdb.europe-west1.firebasedatabase.app",
@@ -325,4 +212,209 @@ const firebaseConfig = {
       messagingSenderId: "315697568460",
       appId: "1:315697568460:web:d0d59717ca5c96740cc069"
     };
-    
+
+    const QUESTIONS = [
+      { cat: "نحو وصرف", q: "ما إعراب الفاعل في جملة: «نجح المجتهدون»؟", opts: ["مرفوع بالواو", "مرفوع بالضمة", "منصوب بالياء"], ans: 0 },
+      { cat: "أدب وبلاغة", q: "ما البحر الشعري الذي يُعرف بـ «حمار الشعراء» لكثرة استعماله؟", opts: ["الرجز", "الطويل", "الكامل"], ans: 0 },
+      { cat: "ثقافة لغوية", q: "أي الكلمات التالية مصدر لفعل ثلاثي؟", opts: ["كتابة", "تعليم", "استخراج"], ans: 0 },
+      { cat: "إملاء", q: "تُكتب الهمزة المتوسطة على ياء في كلمة «بئر» لأنها:", opts: ["ساكنة وما قبلها مكسور", "مفتوحة وما قبلها مفتوح", "مضمومة وما قبلها ساكن"], ans: 0 }
+    ];
+
+    const connBadge = document.getElementById("connBadge");
+    const errorBox = document.getElementById("errorBox");
+    const lobbyCard = document.getElementById("lobbyCard");
+    const gameCard = document.getElementById("gameCard");
+    const roomLabel = document.getElementById("roomLabel");
+    const activeRoomCode = document.getElementById("activeRoomCode");
+
+    let db = null;
+    let currentRoom = null;
+    let playerId = localStorage.getItem("barakat_pid") || ("p_" + Math.random().toString(36).slice(2, 9));
+    localStorage.setItem("barakat_pid", playerId);
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+    }
+    function clearError() {
+      errorBox.textContent = "";
+      errorBox.style.display = "none";
+    }
+    function setBadge(state, text) {
+      connBadge.className = "status-badge " + state;
+      connBadge.textContent = text;
+    }
+
+    try {
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      db = firebase.database();
+
+      const connectedRef = db.ref(".info/connected");
+      const connTimer = setTimeout(() => {
+        if (!connBadge.classList.contains("ok")) {
+          setBadge("err", "تعذر الاتصال بقاعدة البيانات");
+          showError("استغرق الاتصال وقتاً أطول من المتوقع. تأكد من إنشاء Realtime Database في المنطقة europe-west1 ومن السماح بالقراءة والكتابة في Rules.");
+        }
+      }, 8000);
+
+      connectedRef.on("value", (snap) => {
+        if (snap.val() === true) {
+          clearTimeout(connTimer);
+          clearError();
+          setBadge("ok", "متصل بـ Firebase");
+        } else {
+          setBadge("warn", "انقطع الاتصال");
+        }
+      });
+    } catch (err) {
+      setBadge("err", "خطأ في التهيئة");
+      showError("تعذر تهيئة Firebase: " + (err && err.message ? err.message : err));
+    }
+
+    function randomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function enterRoom(code, isCreate) {
+      clearError();
+      if (!db) {
+        showError("قاعدة البيانات غير مهيأة بعد.");
+        return;
+      }
+      const name = (document.getElementById("playerName").value || "لاعب").trim();
+      const cleanCode = (code || "").trim().toUpperCase();
+      if (!cleanCode) {
+        showError("أدخل رمز الغرفة أو اضغط إنشاء غرفة جديدة.");
+        return;
+      }
+
+      const roomRef = db.ref("rooms/" + cleanCode);
+      const playerRef = roomRef.child("players/" + playerId);
+
+      const finishJoin = () => {
+        currentRoom = cleanCode;
+        lobbyCard.classList.add("hidden");
+        gameCard.classList.remove("hidden");
+        activeRoomCode.textContent = cleanCode;
+        roomLabel.textContent = "الغرفة: " + cleanCode;
+        playerRef.set({ name, score: 0, online: true });
+        playerRef.onDisconnect().update({ online: false });
+        bindRoomListeners(roomRef);
+      };
+
+      if (isCreate) {
+        roomRef.set({
+          createdAt: Date.now(),
+          qIndex: 0,
+          answeredBy: {}
+        }).then(finishJoin).catch((e) => showError("تعذر إنشاء الغرفة: " + e.message));
+      } else {
+        roomRef.get().then((snap) => {
+          if (!snap.exists()) {
+            showError("الغرفة غير موجودة. تأكد من الرمز أو أنشئ غرفة جديدة.");
+            return;
+          }
+          finishJoin();
+        }).catch((e) => showError("تعذر الدخول للغرفة: " + e.message));
+      }
+    }
+
+    function bindRoomListeners(roomRef) {
+      roomRef.child("qIndex").on("value", (snap) => {
+        const idx = Number(snap.val() || 0) % QUESTIONS.length;
+        renderQuestion(idx, roomRef);
+      });
+
+      roomRef.child("players").on("value", (snap) => {
+        const players = snap.val() || {};
+        const box = document.getElementById("scoresBox");
+        box.innerHTML = "";
+        Object.entries(players).forEach(([id, p]) => {
+          const div = document.createElement("div");
+          div.className = "score-card";
+          div.innerHTML = `<div><strong>${escapeHtml(p.name || "لاعب")}</strong> ${p.online ? "🟢" : "⚪"}</div><div class="score-num">${Number(p.score || 0)}</div>`;
+          box.appendChild(div);
+        });
+      });
+
+      roomRef.child("chat").limitToLast(30).on("value", (snap) => {
+        const msgs = snap.val() || {};
+        const log = document.getElementById("chatLog");
+        log.innerHTML = "";
+        Object.values(msgs).forEach((m) => {
+          const d = document.createElement("div");
+          d.className = "chat-msg";
+          d.innerHTML = `<strong>${escapeHtml(m.name || "لاعب")}:</strong> ${escapeHtml(m.text || "")}`;
+          log.appendChild(d);
+        });
+        log.scrollTop = log.scrollHeight;
+      });
+    }
+
+    function renderQuestion(idx, roomRef) {
+      const item = QUESTIONS[idx];
+      document.getElementById("qCategory").textContent = item.cat;
+      document.getElementById("qText").textContent = item.q;
+      const box = document.getElementById("optionsBox");
+      box.innerHTML = "";
+      item.opts.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "secondary";
+        btn.textContent = opt;
+        btn.onclick = () => {
+          const delta = i === item.ans ? 10 : 0;
+          roomRef.child("players/" + playerId + "/score").transaction((cur) => (Number(cur) || 0) + delta);
+          btn.textContent = opt + (i === item.ans ? " ✓ (+10)" : " ✗");
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    document.getElementById("createRoomBtn").onclick = () => enterRoom(randomCode(), true);
+    document.getElementById("joinRoomBtn").onclick = () => enterRoom(document.getElementById("roomCode").value, false);
+    document.getElementById("leaveRoomBtn").onclick = () => location.reload();
+
+    document.getElementById("nextQuestionBtn").onclick = () => {
+      if (!currentRoom || !db) return;
+      const ref = db.ref("rooms/" + currentRoom + "/qIndex");
+      ref.transaction((cur) => (Number(cur) || 0) + 1);
+    };
+
+    document.getElementById("resetScoresBtn").onclick = () => {
+      if (!currentRoom || !db) return;
+      db.ref("rooms/" + currentRoom + "/players").get().then((snap) => {
+        const players = snap.val() || {};
+        const updates = {};
+        Object.keys(players).forEach((id) => { updates[id + "/score"] = 0; });
+        db.ref("rooms/" + currentRoom + "/players").update(updates);
+      });
+    };
+
+    function sendChat(text) {
+      if (!currentRoom || !db) return;
+      const clean = (text || "").trim();
+      if (!clean) return;
+      const name = (document.getElementById("playerName").value || "لاعب").trim();
+      db.ref("rooms/" + currentRoom + "/chat").push({ name, text: clean, at: Date.now() });
+      document.getElementById("chatInput").value = "";
+    }
+
+    document.getElementById("sendChatBtn").onclick = () => sendChat(document.getElementById("chatInput").value);
+    document.querySelectorAll(".quick").forEach((b) => {
+      b.onclick = () => sendChat(b.dataset.msg);
+    });
+  </script>
+</body>
+</html>
