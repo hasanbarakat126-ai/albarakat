@@ -27,7 +27,7 @@
       line-height: 1.6;
     }
     .wrap {
-      max-width: 760px;
+      max-width: 780px;
       margin: 0 auto;
       padding: 18px;
     }
@@ -76,7 +76,7 @@
       border: 1px solid var(--border);
       padding: 10px 14px;
     }
-    input, select { flex: 1; min-width: 160px; background: #fff; }
+    input, select { flex: 1; min-width: 150px; background: #fff; }
     button {
       cursor: pointer;
       background: var(--primary);
@@ -105,6 +105,28 @@
       padding: 12px 14px;
       margin-top: 10px;
       font-size: 0.95rem;
+    }
+    .invite-box {
+      background: #f4f8f5;
+      border: 1px dashed var(--primary);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+    .players-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .player-pill {
+      background: #eef6f1;
+      border: 1px solid #b7d7c3;
+      color: var(--primary-dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.92rem;
     }
     .question-box {
       background: #f8faf9;
@@ -150,24 +172,67 @@
       <div id="connBadge" class="status-badge warn">جاري الاتصال...</div>
     </header>
 
+    <!-- شاشة الدخول -->
     <section id="lobbyCard" class="card">
       <h2>الدخول إلى غرفة اللعب</h2>
       <div class="row" style="margin-bottom:10px;">
         <input id="playerName" type="text" placeholder="اسم اللاعب (مثال: بركات)" maxlength="24" />
-        <input id="roomCode" type="text" placeholder="رمز الغرفة (مثال: AB12)" maxlength="8" style="text-transform:uppercase;" />
+        <input id="roomCode" type="text" placeholder="رمز الغرفة (مثال: 4NF4)" maxlength="8" style="text-transform:uppercase;" />
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <select id="categorySelect">
+          <option value="all">جميع الفئات</option>
+          <option value="نحو وصرف">نحو وصرف</option>
+          <option value="أدب وبلاغة">أدب وبلاغة</option>
+          <option value="ثقافة لغوية">ثقافة لغوية</option>
+          <option value="إملاء">إملاء</option>
+        </select>
+        <select id="countSelect">
+          <option value="4">4 أسئلة</option>
+          <option value="6">6 أسئلة</option>
+          <option value="8">8 أسئلة</option>
+        </select>
       </div>
       <div class="row">
         <button id="createRoomBtn" type="button">إنشاء غرفة جديدة</button>
         <button id="joinRoomBtn" type="button" class="secondary">انضمام إلى الغرفة</button>
       </div>
       <div id="errorBox" class="error-box"></div>
-      <div class="hint">إذا استمر التنبيه على «جاري الاتصال»، فراجع قواعد القراءة والكتابة (Rules) في Firebase Realtime Database للمشروع <strong>alaab-f400c</strong>.</div>
+      <div class="hint">عند إنشاء غرفة ستدخل أولاً إلى <strong>غرفة الانتظار</strong> لمشاركة الرمز أو الرابط مع المتسابقين قبل بدء الأسئلة.</div>
     </section>
 
+    <!-- غرفة الانتظار -->
+    <section id="waitingCard" class="card hidden">
+      <div class="row" style="justify-content:space-between;">
+        <h2>غرفة الانتظار</h2>
+        <button id="leaveWaitingBtn" type="button" class="secondary">خروج</button>
+      </div>
+      <div class="invite-box">
+        <div><strong>رمز الغرفة:</strong> <span id="waitRoomCode" style="font-size:1.2rem; color:var(--primary-dark);">-</span></div>
+        <div class="hint" id="waitSettings">الفئة: جميع الفئات | عدد الأسئلة: 4</div>
+        <div class="row" style="margin-top:10px;">
+          <button id="copyCodeBtn" type="button" class="secondary">نسخ الرمز</button>
+          <button id="copyLinkBtn" type="button" class="secondary">نسخ رابط الدعوة</button>
+        </div>
+        <div id="copyMsg" class="hint"></div>
+      </div>
+
+      <h3>المتسابقون المتصلون الآن</h3>
+      <div id="waitingPlayers" class="players-list"></div>
+
+      <div class="row">
+        <button id="startGameBtn" type="button">بدء المسابقة للجميع</button>
+      </div>
+    </section>
+
+    <!-- شاشة اللعب -->
     <section id="gameCard" class="card hidden">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <div><strong>رمز الغرفة:</strong> <span id="activeRoomCode">-</span></div>
-        <button id="leaveRoomBtn" type="button" class="secondary">خروج</button>
+        <div><strong>رمز الغرفة:</strong> <span id="activeRoomCode">-</span> (<span id="qProgress">1/4</span>)</div>
+        <div class="row">
+          <button id="backWaitingBtn" type="button" class="secondary">غرفة الانتظار</button>
+          <button id="leaveRoomBtn" type="button" class="secondary">خروج</button>
+        </div>
       </div>
 
       <div class="question-box">
@@ -202,7 +267,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
-    // إعدادات مشروع Firebase (Alaab)
     const firebaseConfig = {
       apiKey: "AIzaSyCxmdgWb7CIsmNcc19V7UsqDDd1MsnFbVE",
       authDomain: "alaab-f400c.firebaseapp.com",
@@ -217,20 +281,31 @@
       { cat: "نحو وصرف", q: "ما إعراب الفاعل في جملة: «نجح المجتهدون»؟", opts: ["مرفوع بالواو", "مرفوع بالضمة", "منصوب بالياء"], ans: 0 },
       { cat: "أدب وبلاغة", q: "ما البحر الشعري الذي يُعرف بـ «حمار الشعراء» لكثرة استعماله؟", opts: ["الرجز", "الطويل", "الكامل"], ans: 0 },
       { cat: "ثقافة لغوية", q: "أي الكلمات التالية مصدر لفعل ثلاثي؟", opts: ["كتابة", "تعليم", "استخراج"], ans: 0 },
-      { cat: "إملاء", q: "تُكتب الهمزة المتوسطة على ياء في كلمة «بئر» لأنها:", opts: ["ساكنة وما قبلها مكسور", "مفتوحة وما قبلها مفتوح", "مضمومة وما قبلها ساكن"], ans: 0 }
+      { cat: "إملاء", q: "تُكتب الهمزة المتوسطة على ياء في كلمة «بئر» لأنها:", opts: ["ساكنة وما قبلها مكسور", "مفتوحة وما قبلها مفتوح", "مضمومة وما قبلها ساكن"], ans: 0 },
+      { cat: "نحو وصرف", q: "ما علامة نصب جمع المؤنث السالم في جملة: «كرمتُ الطالباتِ»؟", opts: ["الكسرة نيابة عن الفتحة", "الفتحة الظاهرة", "الياء"], ans: 0 },
+      { cat: "أدب وبلاغة", q: "مَن صاحب ديوان «المتنبي» الذي شرحه محمود محمد شاكر؟", opts: ["أبو الطيب المتنبي", "البحتري", "جرير"], ans: 0 },
+      { cat: "ثقافة لغوية", q: "ما وزن كلمة «مِفتاح»؟", opts: ["مِفعال", "مَفعَل", "فَعّال"], ans: 0 },
+      { cat: "إملاء", q: "تُكتب الألف اللينة مقصورة (ى) في الفعل الماضي الثلاثي «سعى» لأن أصلها:", opts: ["ياء", "واو", "ألف"], ans: 0 }
     ];
 
     const connBadge = document.getElementById("connBadge");
     const errorBox = document.getElementById("errorBox");
     const lobbyCard = document.getElementById("lobbyCard");
+    const waitingCard = document.getElementById("waitingCard");
     const gameCard = document.getElementById("gameCard");
     const roomLabel = document.getElementById("roomLabel");
-    const activeRoomCode = document.getElementById("activeRoomCode");
 
     let db = null;
     let currentRoom = null;
+    let roomMeta = { category: "all", count: 4, status: "waiting", qIndex: 0 };
+    let answeredQuestions = {};
     let playerId = localStorage.getItem("barakat_pid") || ("p_" + Math.random().toString(36).slice(2, 9));
     localStorage.setItem("barakat_pid", playerId);
+
+    // قراءة رمز الغرفة من الرابط إن وُجد (?room=XXXX)
+    const urlParams = new URLSearchParams(location.search);
+    const presetRoom = (urlParams.get("room") || "").trim().toUpperCase();
+    if (presetRoom) document.getElementById("roomCode").value = presetRoom;
 
     function showError(msg) {
       errorBox.textContent = msg;
@@ -246,16 +321,14 @@
     }
 
     try {
-      if (!firebase.apps.length) {
-        firebase.initializeApp(firebaseConfig);
-      }
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
       db = firebase.database();
 
       const connectedRef = db.ref(".info/connected");
       const connTimer = setTimeout(() => {
         if (!connBadge.classList.contains("ok")) {
           setBadge("err", "تعذر الاتصال بقاعدة البيانات");
-          showError("استغرق الاتصال وقتاً أطول من المتوقع. تأكد من إنشاء Realtime Database في المنطقة europe-west1 ومن السماح بالقراءة والكتابة في Rules.");
+          showError("استغرق الاتصال وقتاً أطول من المتوقع. تأكد من قواعد Realtime Database في المشروع alaab-f400c.");
         }
       }, 8000);
 
@@ -280,65 +353,96 @@
       return out;
     }
 
+    function getFilteredQuestions() {
+      const pool = roomMeta.category === "all"
+        ? QUESTIONS
+        : QUESTIONS.filter((item) => item.cat === roomMeta.category);
+      const base = pool.length ? pool : QUESTIONS;
+      return base.slice(0, Math.min(Number(roomMeta.count || 4), base.length));
+    }
+
     function enterRoom(code, isCreate) {
       clearError();
-      if (!db) {
-        showError("قاعدة البيانات غير مهيأة بعد.");
-        return;
-      }
+      if (!db) return showError("قاعدة البيانات غير مهيأة بعد.");
       const name = (document.getElementById("playerName").value || "لاعب").trim();
       const cleanCode = (code || "").trim().toUpperCase();
-      if (!cleanCode) {
-        showError("أدخل رمز الغرفة أو اضغط إنشاء غرفة جديدة.");
-        return;
-      }
+      if (!cleanCode) return showError("أدخل رمز الغرفة أو اضغط إنشاء غرفة جديدة.");
 
       const roomRef = db.ref("rooms/" + cleanCode);
       const playerRef = roomRef.child("players/" + playerId);
 
       const finishJoin = () => {
         currentRoom = cleanCode;
-        lobbyCard.classList.add("hidden");
-        gameCard.classList.remove("hidden");
-        activeRoomCode.textContent = cleanCode;
         roomLabel.textContent = "الغرفة: " + cleanCode;
+        document.getElementById("waitRoomCode").textContent = cleanCode;
+        document.getElementById("activeRoomCode").textContent = cleanCode;
         playerRef.set({ name, score: 0, online: true });
         playerRef.onDisconnect().update({ online: false });
         bindRoomListeners(roomRef);
       };
 
       if (isCreate) {
+        const category = document.getElementById("categorySelect").value;
+        const count = Number(document.getElementById("countSelect").value || 4);
         roomRef.set({
           createdAt: Date.now(),
-          qIndex: 0,
-          answeredBy: {}
+          status: "waiting",
+          category,
+          count,
+          qIndex: 0
         }).then(finishJoin).catch((e) => showError("تعذر إنشاء الغرفة: " + e.message));
       } else {
         roomRef.get().then((snap) => {
-          if (!snap.exists()) {
-            showError("الغرفة غير موجودة. تأكد من الرمز أو أنشئ غرفة جديدة.");
-            return;
-          }
+          if (!snap.exists()) return showError("الغرفة غير موجودة. تأكد من الرمز أو أنشئ غرفة جديدة.");
           finishJoin();
         }).catch((e) => showError("تعذر الدخول للغرفة: " + e.message));
       }
     }
 
+    function showScreen(screen) {
+      lobbyCard.classList.add("hidden");
+      waitingCard.classList.add("hidden");
+      gameCard.classList.add("hidden");
+      screen.classList.remove("hidden");
+    }
+
     function bindRoomListeners(roomRef) {
-      roomRef.child("qIndex").on("value", (snap) => {
-        const idx = Number(snap.val() || 0) % QUESTIONS.length;
-        renderQuestion(idx, roomRef);
+      roomRef.on("value", (snap) => {
+        const data = snap.val() || {};
+        roomMeta = {
+          category: data.category || "all",
+          count: Number(data.count || 4),
+          status: data.status || "waiting",
+          qIndex: Number(data.qIndex || 0)
+        };
+        const catLabel = roomMeta.category === "all" ? "جميع الفئات" : roomMeta.category;
+        document.getElementById("waitSettings").textContent = `الفئة: ${catLabel} | عدد الأسئلة: ${roomMeta.count}`;
+
+        if (roomMeta.status === "playing") {
+          showScreen(gameCard);
+          renderQuestion(roomMeta.qIndex, roomRef);
+        } else {
+          showScreen(waitingCard);
+        }
       });
 
       roomRef.child("players").on("value", (snap) => {
         const players = snap.val() || {};
-        const box = document.getElementById("scoresBox");
-        box.innerHTML = "";
+        const waitBox = document.getElementById("waitingPlayers");
+        const scoreBox = document.getElementById("scoresBox");
+        waitBox.innerHTML = "";
+        scoreBox.innerHTML = "";
+
         Object.entries(players).forEach(([id, p]) => {
-          const div = document.createElement("div");
-          div.className = "score-card";
-          div.innerHTML = `<div><strong>${escapeHtml(p.name || "لاعب")}</strong> ${p.online ? "🟢" : "⚪"}</div><div class="score-num">${Number(p.score || 0)}</div>`;
-          box.appendChild(div);
+          const pill = document.createElement("div");
+          pill.className = "player-pill";
+          pill.textContent = `${p.online ? "🟢" : "⚪"} ${p.name || "لاعب"}`;
+          waitBox.appendChild(pill);
+
+          const card = document.createElement("div");
+          card.className = "score-card";
+          card.innerHTML = `<div><strong>${escapeHtml(p.name || "لاعب")}</strong> ${p.online ? "🟢" : "⚪"}</div><div class="score-num">${Number(p.score || 0)}</div>`;
+          scoreBox.appendChild(card);
         });
       });
 
@@ -356,18 +460,28 @@
       });
     }
 
-    function renderQuestion(idx, roomRef) {
-      const item = QUESTIONS[idx];
+    function renderQuestion(rawIdx, roomRef) {
+      const list = getFilteredQuestions();
+      const idx = ((rawIdx % list.length) + list.length) % list.length;
+      const item = list[idx];
+      document.getElementById("qProgress").textContent = `${idx + 1}/${list.length}`;
       document.getElementById("qCategory").textContent = item.cat;
       document.getElementById("qText").textContent = item.q;
       const box = document.getElementById("optionsBox");
       box.innerHTML = "";
+
       item.opts.forEach((opt, i) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "secondary";
         btn.textContent = opt;
+        if (answeredQuestions[idx] !== undefined) {
+          btn.disabled = true;
+          if (i === item.ans) btn.textContent = opt + " ✓";
+        }
         btn.onclick = () => {
+          if (answeredQuestions[idx] !== undefined) return;
+          answeredQuestions[idx] = i;
           const delta = i === item.ans ? 10 : 0;
           roomRef.child("players/" + playerId + "/score").transaction((cur) => (Number(cur) || 0) + delta);
           btn.textContent = opt + (i === item.ans ? " ✓ (+10)" : " ✗");
@@ -382,18 +496,52 @@
       }[m]));
     }
 
+    function inviteUrl() {
+      const base = location.origin + location.pathname;
+      return `${base}?room=${encodeURIComponent(currentRoom || "")}`;
+    }
+
+    function copyText(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          document.getElementById("copyMsg").textContent = msg;
+        }).catch(() => {
+          document.getElementById("copyMsg").textContent = text;
+        });
+      } else {
+        document.getElementById("copyMsg").textContent = text;
+      }
+    }
+
     document.getElementById("createRoomBtn").onclick = () => enterRoom(randomCode(), true);
     document.getElementById("joinRoomBtn").onclick = () => enterRoom(document.getElementById("roomCode").value, false);
+    document.getElementById("copyCodeBtn").onclick = () => copyText(currentRoom || "", "تم نسخ رمز الغرفة.");
+    document.getElementById("copyLinkBtn").onclick = () => copyText(inviteUrl(), "تم نسخ رابط الدعوة.");
+
+    document.getElementById("startGameBtn").onclick = () => {
+      if (!currentRoom || !db) return;
+      answeredQuestions = {};
+      db.ref("rooms/" + currentRoom).update({ status: "playing", qIndex: 0 });
+    };
+
+    document.getElementById("backWaitingBtn").onclick = () => {
+      if (!currentRoom || !db) return;
+      db.ref("rooms/" + currentRoom).update({ status: "waiting" });
+    };
+
+    document.getElementById("leaveWaitingBtn").onclick = () => location.reload();
     document.getElementById("leaveRoomBtn").onclick = () => location.reload();
 
     document.getElementById("nextQuestionBtn").onclick = () => {
       if (!currentRoom || !db) return;
-      const ref = db.ref("rooms/" + currentRoom + "/qIndex");
-      ref.transaction((cur) => (Number(cur) || 0) + 1);
+      const list = getFilteredQuestions();
+      const next = (roomMeta.qIndex + 1) % list.length;
+      db.ref("rooms/" + currentRoom).update({ qIndex: next });
     };
 
     document.getElementById("resetScoresBtn").onclick = () => {
       if (!currentRoom || !db) return;
+      answeredQuestions = {};
       db.ref("rooms/" + currentRoom + "/players").get().then((snap) => {
         const players = snap.val() || {};
         const updates = {};
