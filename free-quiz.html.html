@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مسابقة التحدي الحر — أسئلة المتسابقين</title>
+  <style>
+    :root {
+      --bg: #f4f6f3;
+      --card: #ffffff;
+      --primary: #1f6f43;
+      --primary-dark: #165130;
+      --accent: #b8860b;
+      --text: #1c2420;
+      --muted: #5d6b63;
+      --border: #d7dfd9;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Traditional Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: 18px;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 18px; }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      border-radius: 16px;
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    header h1 { margin: 0; font-size: 1.5rem; }
+    .status-badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      background: rgba(255,255,255,0.18);
+      border: 1px solid rgba(255,255,255,0.35);
+    }
+    .status-badge.ok { background: #dcfce7; color: var(--ok); border-color: #86efac; }
+    .status-badge.warn { background: #fef3c7; color: var(--warn); border-color: #fcd34d; }
+    .status-badge.err { background: #fee2e2; color: var(--err); border-color: #fca5a5; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.04);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    input, select, button {
+      font-family: inherit;
+      font-size: 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    input, select { flex: 1; min-width: 140px; background: #fff; color: var(--text); }
+    button {
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 700;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #eef3f0; color: var(--text); border: 1px solid var(--border); }
+    .hint { font-size: 0.92rem; color: var(--muted); margin-top: 8px; }
+    .error-box {
+      display: none;
+      background: #fef2f2;
+      color: var(--err);
+      border: 1px solid #fecaca;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 10px;
+    }
+    .invite-box {
+      background: #f4f8f5;
+      border: 1px dashed var(--primary);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 12px 0;
+    }
+    .players-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .player-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fcfdfb;
+    }
+    .player-num {
+      display: inline-block;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-left: 6px;
+    }
+    .pts { font-size: 1.45rem; font-weight: 800; color: var(--primary-dark); }
+    .question-box {
+      background: #f8faf9;
+      border-right: 4px solid var(--accent);
+      padding: 14px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .opts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; }
+    .chat-log {
+      max-height: 190px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: #fafbfa;
+      margin-bottom: 10px;
+    }
+    .chat-msg { margin-bottom: 6px; font-size: 0.95rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>مسابقة التحدي الحر</h1>
+        <div id="roomLabel" style="font-size:0.95rem; opacity:0.92;">غير متصل بغرفة</div>
+      </div>
+      <div class="row">
+        <a href="./index.html" style="color:#fff; text-decoration:underline; font-size:0.95rem;">العودة لمسابقة البركات</a>
+        <div id="connBadge" class="status-badge warn">جاري الاتصال...</div>
+      </div>
+    </header>
+
+    <!-- الدخول -->
+    <section id="lobbyCard" class="card">
+      <h2>دخول غرفة الأسئلة الحرة</h2>
+      <div class="grid-2" style="margin-bottom:10px;">
+        <input id="playerName" type="text" placeholder="اسمك (مثال: بركات)" maxlength="30" />
+        <input id="roomCode" type="text" placeholder="رمز الغرفة للانضمام" maxlength="10" style="text-transform:uppercase;" />
+      </div>
+      <div class="row">
+        <button id="createRoomBtn" type="button">إنشاء غرفة جديدة</button>
+        <button id="joinRoomBtn" type="button" class="secondary">انضمام إلى الغرفة</button>
+      </div>
+      <div id="errorBox" class="error-box"></div>
+      <div class="hint">لا يوجد محكم: أي لاعب يضع سؤاله وخياراته ويحدد الإجابة الصحيحة؛ واللاعبون الآخرون يخمنون: إصابة = <strong>+1 نقطة</strong>، خطأ = <strong>-1 نقطة</strong>.</div>
+    </section>
+
+    <!-- غرفة الانتظار -->
+    <section id="waitingCard" class="card hidden">
+      <div class="row" style="justify-content:space-between;">
+        <h2>غرفة الانتظار</h2>
+        <button id="leaveWaitBtn" type="button" class="secondary">خروج</button>
+      </div>
+      <div class="invite-box">
+        <div><strong>رمز الغرفة:</strong> <span id="waitCode" style="font-size:1.25rem; color:var(--primary-dark);">-</span></div>
+        <div class="row" style="margin-top:10px;">
+          <button id="copyCodeBtn" type="button" class="secondary">نسخ الرمز</button>
+          <button id="copyLinkBtn" type="button" class="secondary">نسخ رابط الدعوة</button>
+        </div>
+        <div id="copyMsg" class="hint"></div>
+      </div>
+      <h3>المتسابقون</h3>
+      <div id="waitPlayers" class="players-grid"></div>
+      <button id="startBtn" type="button">بدء التحدي</button>
+    </section>
+
+    <!-- شاشة اللعب -->
+    <section id="gameCard" class="card hidden">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <div><strong>الغرفة:</strong> <span id="activeCode">-</span></div>
+        <button id="leaveGameBtn" type="button" class="secondary">خروج</button>
+      </div>
+
+      <!-- لوحة النقاط -->
+      <div id="scoresBox" class="players-grid"></div>
+
+      <!-- طرح سؤال جديد من قِبل اللاعب -->
+      <div class="card" style="background:#fafdfb;">
+        <h3 style="margin-top:0;">اطرح سؤالك وخياراتك وحدد الصحيح</h3>
+        <input id="qInput" type="text" placeholder="اكتب سؤالك..." style="width:100%; margin-bottom:8px;" />
+        <div class="grid-2" style="margin-bottom:8px;">
+          <input id="opt0" type="text" placeholder="الخيار (أ)" />
+          <input id="opt1" type="text" placeholder="الخيار (ب)" />
+          <input id="opt2" type="text" placeholder="الخيار (جـ)" />
+          <input id="opt3" type="text" placeholder="الخيار (د)" />
+        </div>
+        <div class="row">
+          <select id="correctSelect">
+            <option value="0">الإجابة الصحيحة: (أ)</option>
+            <option value="1">الإجابة الصحيحة: (ب)</option>
+            <option value="2">الإجابة الصحيحة: (جـ)</option>
+            <option value="3">الإجابة الصحيحة: (د)</option>
+          </select>
+          <button id="publishQBtn" type="button">نشر السؤال للغرفة</button>
+        </div>
+        <div id="qMsg" class="hint"></div>
+      </div>
+
+      <!-- السؤال الحالي للتخمين -->
+      <div class="question-box">
+        <div id="qAuthor" style="font-size:0.9rem; color:var(--accent); font-weight:700;">بانتظار أول سؤال من أحد المتسابقين...</div>
+        <div id="qText" style="font-size:1.25rem; font-weight:700; margin:6px 0 12px;"></div>
+        <div id="optionsBox" class="opts-grid"></div>
+        <div id="guessResult" class="hint" style="font-weight:700;"></div>
+      </div>
+
+      <!-- دردشة سريعة -->
+      <h3>دردشة سريعة</h3>
+      <div id="chatLog" class="chat-log"></div>
+      <div class="row">
+        <input id="chatInput" type="text" placeholder="رسالة قصيرة..." maxlength="160" />
+        <button id="sendChatBtn" type="button">إرسال</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCxmdgWb7CIsmNcc19V7UsqDDd1MsnFbVE",
+      authDomain: "alaab-f400c.firebaseapp.com",
+      databaseURL: "https://alaab-f400c-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "alaab-f400c",
+      storageBucket: "alaab-f400c.firebasestorage.app",
+      messagingSenderId: "315697568460",
+      appId: "1:315697568460:web:d0d59717ca5c96740cc069"
+    };
+
+    const connBadge = document.getElementById("connBadge");
+    const errorBox = document.getElementById("errorBox");
+    const lobbyCard = document.getElementById("lobbyCard");
+    const waitingCard = document.getElementById("waitingCard");
+    const gameCard = document.getElementById("gameCard");
+    const roomLabel = document.getElementById("roomLabel");
+
+    let db = null;
+    let currentRoom = null;
+    let currentQ = null;
+    let myGuesses = {};
+    const playerId = localStorage.getItem("barakat_free_pid") || ("fp_" + Math.random().toString(36).slice(2, 9));
+    localStorage.setItem("barakat_free_pid", playerId);
+
+    const presetRoom = (new URLSearchParams(location.search).get("room") || "").trim().toUpperCase();
+    if (presetRoom) document.getElementById("roomCode").value = presetRoom;
+
+    function showError(m) { errorBox.textContent = m; errorBox.style.display = "block"; }
+    function clearError() { errorBox.textContent = ""; errorBox.style.display = "none"; }
+    function setBadge(s, t) { connBadge.className = "status-badge " + s; connBadge.textContent = t; }
+    function esc(s) { return String(s).replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      const timer = setTimeout(() => {
+        if (!connBadge.classList.contains("ok")) {
+          setBadge("err", "تعذر الاتصال");
+          showError("راجع قواعد Realtime Database في المشروع alaab-f400c.");
+        }
+      }, 8000);
+      db.ref(".info/connected").on("value", (snap) => {
+        if (snap.val() === true) { clearTimeout(timer); clearError(); setBadge("ok", "متصل بـ Firebase"); }
+        else setBadge("warn", "انقطع الاتصال");
+      });
+    } catch (e) {
+      setBadge("err", "خطأ تهيئة");
+      showError(e.message || String(e));
+    }
+
+    function randomCode() {
+      const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 4 }, () => ch[Math.floor(Math.random() * ch.length)]).join("");
+    }
+
+    function showScreen(el) {
+      [lobbyCard, waitingCard, gameCard].forEach((x) => x.classList.add("hidden"));
+      el.classList.remove("hidden");
+    }
+
+    function enterRoom(code, isCreate) {
+      clearError();
+      if (!db) return showError("قاعدة البيانات غير مهيأة.");
+      const name = (document.getElementById("playerName").value || "متسابق").trim();
+      const clean = (code || "").trim().toUpperCase();
+      if (!clean) return showError("أدخل رمز الغرفة أو أنشئ غرفة جديدة.");
+
+      const roomRef = db.ref("free_rooms/" + clean);
+      const finish = () => {
+        currentRoom = clean;
+        roomLabel.textContent = "غرفة التحدي: " + clean;
+        document.getElementById("waitCode").textContent = clean;
+        document.getElementById("activeCode").textContent = clean;
+        roomRef.child("players").get().then((snap) => {
+          const ex = snap.val() || {};
+          const order = ex[playerId]?.order || (Object.keys(ex).length + 1);
+          const pRef = roomRef.child("players/" + playerId);
+          pRef.set({ name, order, points: ex[playerId]?.points ?? 0, online: true });
+          pRef.onDisconnect().update({ online: false });
+        });
+        bindListeners(roomRef);
+      };
+
+      if (isCreate) {
+        roomRef.set({ createdAt: Date.now(), status: "waiting", currentQ: null }).then(finish).catch((e) => showError(e.message));
+      } else {
+        roomRef.get().then((snap) => {
+          if (!snap.exists()) return showError("الغرفة غير موجودة.");
+          finish();
+        }).catch((e) => showError(e.message));
+      }
+    }
+
+    function bindListeners(roomRef) {
+      roomRef.child("status").on("value", (snap) => {
+        showScreen(snap.val() === "playing" ? gameCard : waitingCard);
+      });
+
+      roomRef.child("players").on("value", (snap) => {
+        const list = Object.entries(snap.val() || {}).sort((a, b) => (a[1].order || 99) - (b[1].order || 99));
+        const waitBox = document.getElementById("waitPlayers");
+        const scoreBox = document.getElementById("scoresBox");
+        waitBox.innerHTML = "";
+        scoreBox.innerHTML = "";
+        list.forEach(([id, p]) => {
+          const w = document.createElement("div");
+          w.className = "player-card";
+          w.innerHTML = `<span class="player-num">${p.order || "-"}</span><strong>${esc(p.name || "متسابق")}</strong> ${p.online ? "🟢" : "⚪"}`;
+          waitBox.appendChild(w);
+
+          const s = document.createElement("div");
+          s.className = "player-card";
+          s.innerHTML = `<div><span class="player-num">${p.order || "-"}</span><strong>${esc(p.name || "متسابق")}</strong> ${p.online ? "🟢" : "⚪"}</div><div class="pts">${Number(p.points || 0)} نقطة</div>`;
+          scoreBox.appendChild(s);
+        });
+      });
+
+      roomRef.child("currentQ").on("value", (snap) => {
+        currentQ = snap.val();
+        renderCurrentQ(roomRef);
+      });
+
+      roomRef.child("chat").limitToLast(35).on("value", (snap) => {
+        const log = document.getElementById("chatLog");
+        log.innerHTML = "";
+        Object.values(snap.val() || {}).forEach((m) => {
+          const d = document.createElement("div");
+          d.className = "chat-msg";
+          d.innerHTML = `<strong>${esc(m.name)}:</strong> ${esc(m.text)}`;
+          log.appendChild(d);
+        });
+        log.scrollTop = log.scrollHeight;
+      });
+    }
+
+    function renderCurrentQ(roomRef) {
+      const box = document.getElementById("optionsBox");
+      const res = document.getElementById("guessResult");
+      box.innerHTML = "";
+      res.textContent = "";
+      if (!currentQ) {
+        document.getElementById("qAuthor").textContent = "بانتظار أول سؤال من أحد المتسابقين...";
+        document.getElementById("qText").textContent = "";
+        return;
+      }
+      const isMine = currentQ.authorId === playerId;
+      document.getElementById("qAuthor").textContent = `سؤال من: ${currentQ.authorName} ${isMine ? "(سؤالك — لا يمكنك تخمينه)" : ""}`;
+      document.getElementById("qText").textContent = currentQ.question;
+      const labels = ["أ", "ب", "جـ", "د"];
+
+      currentQ.options.forEach((opt, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "secondary";
+        const mark = isMine && i === currentQ.correct ? " ★ (الصحيح)" : "";
+        btn.textContent = `(${labels[i] || i + 1}) ${opt}${mark}`;
+        btn.disabled = isMine || myGuesses[currentQ.id] !== undefined;
+        btn.onclick = () => {
+          if (isMine || myGuesses[currentQ.id] !== undefined) return;
+          myGuesses[currentQ.id] = i;
+          const ok = i === currentQ.correct;
+          const delta = ok ? 1 : -1;
+          roomRef.child(`players/${playerId}/points`).transaction((cur) => (Number(cur) || 0) + delta);
+          res.textContent = ok ? "إجابة صحيحة! كسبت نقطة (+1)." : `إجابة خاطئة! خسرت نقطة (-1). الصحيحة: (${labels[currentQ.correct]}) ${currentQ.options[currentQ.correct]}`;
+          renderCurrentQ(roomRef);
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    document.getElementById("createRoomBtn").onclick = () => enterRoom(randomCode(), true);
+    document.getElementById("joinRoomBtn").onclick = () => enterRoom(document.getElementById("roomCode").value, false);
+    document.getElementById("copyCodeBtn").onclick = () => { navigator.clipboard?.writeText(currentRoom || ""); document.getElementById("copyMsg").textContent = "تم نسخ الرمز."; };
+    document.getElementById("copyLinkBtn").onclick = () => { navigator.clipboard?.writeText(`${location.origin}${location.pathname}?room=${encodeURIComponent(currentRoom || "")}`); document.getElementById("copyMsg").textContent = "تم نسخ رابط الدعوة."; };
+    document.getElementById("startBtn").onclick = () => db?.ref(`free_rooms/${currentRoom}/status`).set("playing");
+    document.getElementById("leaveWaitBtn").onclick = () => location.reload();
+    document.getElementById("leaveGameBtn").onclick = () => location.reload();
+
+    document.getElementById("publishQBtn").onclick = () => {
+      if (!currentRoom || !db) return;
+      const question = document.getElementById("qInput").value.trim();
+      const options = [0,1,2,3].map((i) => document.getElementById("opt" + i).value.trim()).filter(Boolean);
+      const correct = Number(document.getElementById("correctSelect").value || 0);
+      if (!question || options.length < 2) {
+        document.getElementById("qMsg").textContent = "اكتب السؤال وخيارين على الأقل.";
+        return;
+      }
+      const authorName = (document.getElementById("playerName").value || "متسابق").trim();
+      const qObj = { id: "q_" + Date.now(), authorId: playerId, authorName, question, options, correct: Math.min(correct, options.length - 1) };
+      db.ref(`free_rooms/${currentRoom}/currentQ`).set(qObj);
+      document.getElementById("qInput").value = "";
+      [0,1,2,3].forEach((i) => (document.getElementById("opt" + i).value = ""));
+      document.getElementById("qMsg").textContent = "تم نشر السؤال للغرفة.";
+    };
+
+    document.getElementById("sendChatBtn").onclick = () => {
+      if (!currentRoom || !db) return;
+      const text = document.getElementById("chatInput").value.trim();
+      if (!text) return;
+      const name = (document.getElementById("playerName").value || "متسابق").trim();
+      db.ref(`free_rooms/${currentRoom}/chat`).push({ name, text, at: Date.now() });
+      document.getElementById("chatInput").value = "";
+    };
+  </script>
+</body>
+</html>
