@@ -111,6 +111,7 @@
       background: #fcfdfb;
     }
     .player-card.turn { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(184,134,11,0.22); }
+    .player-card.out { opacity: 0.6; background: #f3f4f6; border-style: dashed; }
     .hand-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -183,7 +184,6 @@
         <div id="roomLabel" style="font-size:0.95rem; opacity:0.92;">غير متصل بغرفة</div>
       </div>
       <div class="row">
-        <a href="./free-quiz.html" style="color:#fff; text-decoration:underline; font-size:0.95rem;">مسابقة رقم 2 (التحدي الحر)</a>
         <div id="connBadge" class="status-badge warn">جاري الاتصال...</div>
       </div>
     </header>
@@ -205,7 +205,7 @@
         <button id="clearHistoryBtn" type="button" class="secondary">تصفير سجل الكروت الملعوبة</button>
       </div>
       <div id="errorBox" class="error-box"></div>
-      <div class="hint">لكل لاعب <strong>4 بطاقات</strong>، مع لوحة سؤال مشتركة يراها الجميع، وكشف الإجابة وشرحها بعد الحل، ودردشة مباشرة بين المتسابقين.</div>
+      <div class="hint">لكل لاعب <strong>4 بطاقات</strong>، مع لوحة سؤال مشتركة يراها الجميع، وكشف الإجابة وشرحها، وسؤال اختياري واحد لكل لاعب، وإقصاء تدريجي للأضعف كل 3 أسئلة إذا كان العدد 5 لاعبين فأكثر.</div>
     </section>
 
     <section id="waitingCard" class="card hidden">
@@ -228,11 +228,15 @@
 
     <section id="gameCard" class="card hidden">
       <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-        <div><strong>الغرفة:</strong> <span id="activeCode">-</span> | <span id="roundLabel">الجولة 1/8</span></div>
+        <div><strong>الغرفة:</strong> <span id="activeCode">-</span> | <span id="roundLabel">الجولة 1/8</span> | <span id="elimLabel"></span></div>
         <button id="leaveGameBtn" type="button" class="secondary">خروج</button>
       </div>
 
       <div id="endBanner" class="banner-end hidden"></div>
+      <div id="replayWrap" class="row hidden" style="justify-content:center; margin-bottom:12px;">
+        <button id="restartSameRoomBtn" type="button">بدء لعبة جديدة في نفس الغرفة</button>
+      </div>
+
       <div id="scoresBox" class="players-grid"></div>
 
       <div id="stageBox" class="stage-box hidden">
@@ -263,7 +267,7 @@
       </div>
 
       <div class="card" style="background:#fffdf7; border-color:#f3d27a;">
-        <h3 style="margin-top:0;">تأليف سؤال من عندك وتوجيهه للخصم المحدد</h3>
+        <h3 style="margin-top:0;">سؤال اختياري من عندك (مسموح مرة واحدة فقط في المباراة)</h3>
         <div class="grid-2" style="margin-bottom:8px;">
           <input id="customQ" type="text" placeholder="اكتب سؤالك..." />
           <select id="customLvl">
@@ -313,6 +317,8 @@
       messagingSenderId: "315697568460",
       appId: "1:315697568460:web:d0d59717ca5c96740cc069"
     };
+
+    const ELIMINATION_EVERY = 3;
 
     const DECK_POOL = [
       { key:"q1", cat:"نحو", lvl:"hard", q:"ما إعراب «المستثنى» في: ما حضر الطلابُ إلا زيداً؟", opts:["مستثنى منصوب وجوباً","بدل مرفوع","مفعول به","حال"], ans:0, note:"الأشهر في المقررات: مستثنى منصوب." },
@@ -367,25 +373,20 @@
     try {
       if (!window.firebase || !firebase.database) {
         setBadge("err", "تعذر تحميل Firebase");
-        showError("تعذر تحميل مكتبة Firebase من الشبكة. أعد المحاولة أو أوقف حجب المحتوى.");
+        showError("تعذر تحميل مكتبة Firebase من الشبكة.");
       } else {
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         db = firebase.database();
         const timer = setTimeout(() => {
           if (!connectedOnce) {
             setBadge("err", "تعذر الاتصال");
-            showError("تأخر الاتصال بـ Realtime Database (alaab-f400c). راجع الشبكة أو قواعد الأمان.");
+            showError("تأخر الاتصال بـ Realtime Database (alaab-f400c).");
           }
         }, 5000);
         db.ref(".info/connected").on("value", (snap) => {
           if (snap.val() === true) {
-            connectedOnce = true;
-            clearTimeout(timer);
-            clearError();
-            setBadge("ok", "متصل بـ Firebase");
-          } else if (connectedOnce) {
-            setBadge("warn", "انقطع الاتصال");
-          }
+            connectedOnce = true; clearTimeout(timer); clearError(); setBadge("ok", "متصل بـ Firebase");
+          } else if (connectedOnce) setBadge("warn", "انقطع الاتصال");
         });
       }
     } catch (e) { setBadge("err", "خطأ تهيئة"); showError(e.message || String(e)); }
@@ -430,6 +431,8 @@
             score: ex?.score ?? 0,
             askedCount: ex?.askedCount ?? 0,
             answeredCount: ex?.answeredCount ?? 0,
+            customUsed: ex?.customUsed ?? false,
+            eliminated: ex?.eliminated ?? false,
             online: true
           });
           pRef.onDisconnect().update({ online: false });
@@ -438,7 +441,7 @@
       };
 
       if (isCreate) {
-        roomRef.set({ status: "waiting", hearts, maxRounds, swaps, round: 1, turnId: playerId, activeAttack: null, lastResult: null, winner: null, usedKeys: {} })
+        roomRef.set({ status: "waiting", hearts, maxRounds, swaps, round: 1, qCount: 0, turnId: playerId, activeAttack: null, lastResult: null, winner: null, usedKeys: {} })
           .then(() => finish(hearts, swaps)).catch((e) => showError("تعذر إنشاء الغرفة: " + e.message));
       } else {
         roomRef.get().then((snap) => {
@@ -452,8 +455,11 @@
     function bindRoom(roomRef) {
       roomRef.on("value", (snap) => {
         roomState = snap.val() || {};
+        const totalPlayers = Object.keys(playersMap || {}).length;
+        const elimEnabled = totalPlayers >= 5;
         document.getElementById("waitMeta").textContent = `القلوب: ${roomState.hearts || 3} | الجولات: ${roomState.maxRounds || 8} | التبديلات: ${roomState.swaps ?? 2}`;
         document.getElementById("roundLabel").textContent = `الجولة ${roomState.round || 1}/${roomState.maxRounds || 8}`;
+        document.getElementById("elimLabel").textContent = elimEnabled ? `إقصاء الأضعف كل ${ELIMINATION_EVERY} أسئلة (الأسئلة: ${roomState.qCount || 0})` : "نظام القلوب والجولات";
         showScreen(roomState.status === "playing" ? gameCard : waitingCard);
         renderAll(roomRef);
       });
@@ -483,20 +489,29 @@
       waitBox.innerHTML = ""; scoresBox.innerHTML = "";
 
       entries.forEach(([id, p]) => {
-        const hStr = "❤️".repeat(Math.max(0, Number(p.hearts || 0))) || "💔";
+        const isOut = !!p.eliminated || (p.hearts ?? 0) <= 0;
+        const hStr = isOut ? "🚫 مستبعد" : ("❤️".repeat(Math.max(0, Number(p.hearts || 0))) || "💔");
         const handLen = Array.isArray(p.hand) ? p.hand.length : 0;
         const html = `<div><strong>${esc(p.name || "متسابق")}</strong> ${p.online ? "🟢" : "⚪"}</div>
-          <div>القلوب: ${hStr} (${p.hearts ?? 0})</div>
+          <div>الحالة: ${hStr}</div>
           <div class="hint">البطاقات: ${handLen} | التبديلات: ${p.swapsLeft ?? 0} | النقاط: ${p.score ?? 0}</div>`;
         const w = document.createElement("div"); w.className = "player-card"; w.innerHTML = html; waitBox.appendChild(w);
-        const s = document.createElement("div"); s.className = "player-card" + (roomState.turnId === id ? " turn" : "");
-        s.innerHTML = html + (roomState.turnId === id ? `<div style="color:var(--accent); font-weight:700;">دوره الآن</div>` : "");
+        const s = document.createElement("div");
+        s.className = "player-card" + (roomState.turnId === id && !isOut ? " turn" : "") + (isOut ? " out" : "");
+        s.innerHTML = html + (roomState.turnId === id && !isOut ? `<div style="color:var(--accent); font-weight:700;">دوره الآن</div>` : "");
         scoresBox.appendChild(s);
       });
 
       const banner = document.getElementById("endBanner");
-      if (roomState.winner) { banner.classList.remove("hidden"); banner.innerHTML = `<h2>${esc(roomState.winner)}</h2>`; }
-      else banner.classList.add("hidden");
+      const replayWrap = document.getElementById("replayWrap");
+      if (roomState.winner) {
+        banner.classList.remove("hidden");
+        banner.innerHTML = `<h2>${esc(roomState.winner)}</h2>`;
+        replayWrap.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+        replayWrap.classList.add("hidden");
+      }
 
       const atk = roomState.activeAttack;
       const stageBox = document.getElementById("stageBox");
@@ -524,28 +539,30 @@
         lrBox.innerHTML = `<div><strong>نتيجة آخر سؤال:</strong> ${esc(lr.q)}</div>
           <div style="color:${lr.ok ? "var(--ok)" : "var(--err)"}; font-weight:700;">${lr.ok ? "إجابة صحيحة" : "إجابة خاطئة"} — أجاب ${esc(lr.targetName)} بـ: ${esc(lr.chosenText)}</div>
           <div><strong>الإجابة الصحيحة:</strong> ${esc(lr.correctText)}</div>
-          ${lr.note ? `<div class="hint">${esc(lr.note)}</div>` : ""}`;
+          ${lr.note ? `<div class="hint">${esc(lr.note)}</div>` : ""}
+          ${lr.eliminatedName ? `<div style="color:var(--err); font-weight:700; margin-top:6px;">استُبعد المتسابق الأضعف: ${esc(lr.eliminatedName)}</div>` : ""}`;
       } else lrBox.classList.add("hidden");
 
+      const activeOpponents = entries.filter(([id, p]) => id !== playerId && !p.eliminated && (p.hearts ?? 0) > 0);
       const targetSel = document.getElementById("targetSelect");
       const prevTarget = targetSel.value;
-      const opponents = entries.filter(([id]) => id !== playerId);
-      targetSel.innerHTML = opponents.map(([id, p]) => `<option value="${id}">${esc(p.name || "متسابق")}</option>`).join("");
-      if (prevTarget && opponents.some(([id]) => id === prevTarget)) targetSel.value = prevTarget;
-      const chosenTargetId = targetSel.value || opponents[0]?.[0];
+      targetSel.innerHTML = activeOpponents.map(([id, p]) => `<option value="${id}">${esc(p.name || "متسابق")}</option>`).join("");
+      if (prevTarget && activeOpponents.some(([id]) => id === prevTarget)) targetSel.value = prevTarget;
+      const chosenTargetId = targetSel.value || activeOpponents[0]?.[0];
 
       const me = playersMap[playerId] || {};
+      const iAmOut = !!me.eliminated || (me.hearts ?? 0) <= 0;
       const filter = document.getElementById("levelFilter").value;
       document.getElementById("swapsLeftLabel").textContent = me.swapsLeft ?? 0;
       const myHand = (Array.isArray(me.hand) ? me.hand : []).filter((c) => filter === "all" || c.lvl === filter);
       const handBox = document.getElementById("handBox"); handBox.innerHTML = "";
-      const canAttack = !roomState.winner && roomState.turnId === playerId && !atk && opponents.length > 0;
+      const canAttack = !roomState.winner && !iAmOut && roomState.turnId === playerId && !atk && activeOpponents.length > 0;
 
       myHand.forEach((card) => {
         const div = document.createElement("div"); div.className = "hand-card";
         div.innerHTML = `<div><strong>[${esc(card.cat)}]</strong>${lvlLabel(card.lvl)}<div>${esc(card.q)}</div></div>`;
         const btn = document.createElement("button"); btn.type = "button";
-        btn.textContent = opponents.length ? "توجيه للخصم المحدد" : "بانتظار خصم";
+        btn.textContent = iAmOut ? "مستبعد" : (activeOpponents.length ? "توجيه للخصم المحدد" : "بانتظار خصم");
         btn.disabled = !canAttack;
         btn.onclick = () => sendAttack(roomRef, card, chosenTargetId);
         div.appendChild(btn);
@@ -553,7 +570,19 @@
       });
 
       document.getElementById("rerollHandBtn").disabled = !canAttack || (me.swapsLeft ?? 0) <= 0;
-      document.getElementById("sendCustomBtn").disabled = !canAttack;
+      document.getElementById("drawCardBtn").disabled = iAmOut || !!roomState.winner;
+
+      const sendCustomBtn = document.getElementById("sendCustomBtn");
+      const customStatus = document.getElementById("customStatus");
+      if (me.customUsed) {
+        sendCustomBtn.disabled = true;
+        sendCustomBtn.textContent = "تم استخدام السؤال الاختياري";
+        customStatus.textContent = "لقد استخدمت سؤالك الاختياري المسموح به مرة واحدة في هذه المباراة.";
+      } else {
+        sendCustomBtn.disabled = !canAttack;
+        sendCustomBtn.textContent = "توجيه السؤال للخصم";
+        customStatus.textContent = "متاح لك مرة واحدة فقط خلال المباراة.";
+      }
     }
 
     function sendAttack(roomRef, card, targetId) {
@@ -572,30 +601,69 @@
       roomRef.update(updates);
     }
 
+    function pickNextTurnId(snapshot, excludeId) {
+      const activeIds = Object.entries(snapshot)
+        .filter(([id, p]) => id !== excludeId && !p.eliminated && (p.hearts ?? 0) > 0)
+        .map(([id]) => id);
+      if (!activeIds.length) return null;
+      const prevIdx = activeIds.indexOf(roomState.turnId);
+      return activeIds[(prevIdx + 1) % activeIds.length];
+    }
+
     function resolveAttack(roomRef, atk, isCorrect, chosenText) {
-      const target = playersMap[atk.targetId] || {};
-      const attacker = playersMap[atk.fromId] || {};
+      const snap = JSON.parse(JSON.stringify(playersMap || {}));
+      const target = snap[atk.targetId] || {};
+      const attacker = snap[atk.fromId] || {};
+
       const nextHearts = isCorrect ? (target.hearts ?? 3) : Math.max(0, (target.hearts ?? 3) - 1);
-      const nextTargetScore = (target.score ?? 0) + (isCorrect ? 1 : 0);
-      const nextAttackerScore = (attacker.score ?? 0) + (isCorrect ? 0 : 1);
+      snap[atk.targetId] = {
+        ...target,
+        hearts: nextHearts,
+        eliminated: nextHearts <= 0 ? true : !!target.eliminated,
+        score: (target.score ?? 0) + (isCorrect ? 1 : 0),
+        answeredCount: (target.answeredCount ?? 0) + 1
+      };
+      if (snap[atk.fromId]) {
+        snap[atk.fromId] = { ...attacker, score: (attacker.score ?? 0) + (isCorrect ? 0 : 1) };
+      }
 
-      roomRef.child(`players/${atk.targetId}`).update({
-        hearts: nextHearts, score: nextTargetScore, answeredCount: (target.answeredCount ?? 0) + 1
-      });
-      roomRef.child(`players/${atk.fromId}`).update({ score: nextAttackerScore });
+      const totalPlayers = Object.keys(snap).length;
+      const nextQCount = (roomState.qCount || 0) + 1;
+      let eliminatedName = null;
 
+      if (totalPlayers >= 5 && nextQCount % ELIMINATION_EVERY === 0) {
+        const candidates = Object.entries(snap)
+          .filter(([, p]) => !p.eliminated && (p.hearts ?? 0) > 0)
+          .sort((a, b) => {
+            const sa = a[1].score ?? 0, sb = b[1].score ?? 0;
+            if (sa !== sb) return sa - sb;
+            const ha = a[1].hearts ?? 0, hb = b[1].hearts ?? 0;
+            if (ha !== hb) return ha - hb;
+            const aa = (a[1].askedCount ?? 0) + (a[1].answeredCount ?? 0);
+            const ab = (b[1].askedCount ?? 0) + (b[1].answeredCount ?? 0);
+            return aa - ab;
+          });
+        if (candidates.length > 1) {
+          const [elimId, elimPlayer] = candidates[0];
+          snap[elimId].eliminated = true;
+          snap[elimId].hearts = 0;
+          eliminatedName = elimPlayer.name || "متسابق";
+        }
+      }
+
+      const alive = Object.entries(snap).filter(([, p]) => !p.eliminated && (p.hearts ?? 0) > 0);
       const nextRound = (roomState.round || 1) + 1;
       let winner = null;
-      const alive = Object.entries(playersMap).filter(([id, p]) => (id === atk.targetId ? nextHearts : (p.hearts ?? 3)) > 0);
+
       if (alive.length === 1) {
         winner = `انتهت المبارزة! الفائز: ${alive[0][1].name || "متسابق"}`;
-      } else if (nextRound > (roomState.maxRounds || 8)) {
-        const ranked = Object.entries(playersMap)
-          .map(([id, p]) => ({
+      } else if (totalPlayers < 5 && nextRound > (roomState.maxRounds || 8)) {
+        const ranked = Object.entries(snap)
+          .map(([, p]) => ({
             name: p.name || "متسابق",
-            score: id === atk.targetId ? nextTargetScore : (id === atk.fromId ? nextAttackerScore : (p.score ?? 0)),
-            hearts: id === atk.targetId ? nextHearts : (p.hearts ?? 3),
-            active: (p.askedCount ?? 0) + (p.answeredCount ?? 0) > 0 || id === atk.targetId || id === atk.fromId
+            score: p.score ?? 0,
+            hearts: p.hearts ?? 0,
+            active: (p.askedCount ?? 0) + (p.answeredCount ?? 0) > 0
           }))
           .filter((x) => x.active)
           .sort((a, b) => (b.score - a.score) || (b.hearts - a.hearts));
@@ -606,11 +674,45 @@
         }
       }
 
-      roomRef.update({
-        activeAttack: null,
-        lastResult: { q: atk.q, targetName: atk.targetName, chosenText, correctText: atk.opts[atk.ans] || "", ok: isCorrect, note: atk.note || "" },
-        turnId: atk.targetId, round: nextRound, winner
+      const updates = {};
+      Object.entries(snap).forEach(([id, p]) => { updates[`players/${id}`] = p; });
+      updates["activeAttack"] = null;
+      updates["lastResult"] = {
+        q: atk.q, targetName: atk.targetName, chosenText,
+        correctText: atk.opts[atk.ans] || "", ok: isCorrect,
+        note: atk.note || "", eliminatedName
+      };
+      updates["qCount"] = nextQCount;
+      updates["round"] = nextRound;
+      updates["turnId"] = pickNextTurnId(snap, null) || atk.targetId;
+      updates["winner"] = winner;
+      roomRef.update(updates);
+    }
+
+    function resetMatchInSameRoom() {
+      if (!currentRoom || !db) return;
+      const roomRef = db.ref("rooms/" + currentRoom);
+      const ids = Object.keys(playersMap || {});
+      const updates = {};
+      ids.forEach((id) => {
+        updates[`players/${id}/hand`] = pickUniqueCards(4, {});
+        updates[`players/${id}/hearts`] = roomState?.hearts || 3;
+        updates[`players/${id}/swapsLeft`] = roomState?.swaps ?? 2;
+        updates[`players/${id}/score`] = 0;
+        updates[`players/${id}/askedCount`] = 0;
+        updates[`players/${id}/answeredCount`] = 0;
+        updates[`players/${id}/customUsed`] = false;
+        updates[`players/${id}/eliminated`] = false;
       });
+      updates["status"] = "playing";
+      updates["round"] = 1;
+      updates["qCount"] = 0;
+      updates["turnId"] = ids[0] || playerId;
+      updates["winner"] = null;
+      updates["activeAttack"] = null;
+      updates["lastResult"] = null;
+      updates["usedKeys"] = {};
+      roomRef.update(updates);
     }
 
     document.getElementById("createRoomBtn").onclick = () => enterRoom(randomCode(), true);
@@ -620,37 +722,29 @@
     document.getElementById("copyLinkBtn").onclick = () => { navigator.clipboard?.writeText(`${location.origin}${location.pathname}?room=${encodeURIComponent(currentRoom || "")}`); document.getElementById("copyMsg").textContent = "تم نسخ رابط الدعوة."; };
     document.getElementById("levelFilter").onchange = () => currentRoom && renderAll(db.ref("rooms/" + currentRoom));
 
-    document.getElementById("startDuelBtn").onclick = () => {
-      if (!currentRoom || !db) return;
-      const updates = {};
-      Object.keys(playersMap).forEach((id) => {
-        updates[`players/${id}/hand`] = pickUniqueCards(4, roomState?.usedKeys || {});
-        updates[`players/${id}/hearts`] = roomState?.hearts || 3;
-        updates[`players/${id}/swapsLeft`] = roomState?.swaps ?? 2;
-        updates[`players/${id}/score`] = 0;
-        updates[`players/${id}/askedCount`] = 0;
-        updates[`players/${id}/answeredCount`] = 0;
-      });
-      updates["status"] = "playing"; updates["round"] = 1; updates["winner"] = null; updates["activeAttack"] = null; updates["lastResult"] = null; updates["usedKeys"] = {};
-      db.ref("rooms/" + currentRoom).update(updates);
-    };
+    document.getElementById("startDuelBtn").onclick = resetMatchInSameRoom;
+    document.getElementById("restartSameRoomBtn").onclick = resetMatchInSameRoom;
 
     document.getElementById("rerollHandBtn").onclick = () => {
       if (!currentRoom || !db) return;
       const me = playersMap[playerId] || {};
-      if ((me.swapsLeft ?? 0) <= 0) return;
+      if (me.eliminated || (me.swapsLeft ?? 0) <= 0) return;
       db.ref(`rooms/${currentRoom}/players/${playerId}`).update({ hand: pickUniqueCards(4, roomState?.usedKeys || {}), swapsLeft: (me.swapsLeft ?? 1) - 1 });
     };
 
     document.getElementById("drawCardBtn").onclick = () => {
       if (!currentRoom || !db) return;
-      const cur = (playersMap[playerId]?.hand || []).slice(0, 5);
+      const me = playersMap[playerId] || {};
+      if (me.eliminated) return;
+      const cur = (me.hand || []).slice(0, 5);
       cur.push(...pickUniqueCards(1, roomState?.usedKeys || {}));
       db.ref(`rooms/${currentRoom}/players/${playerId}/hand`).set(cur);
     };
 
     document.getElementById("sendCustomBtn").onclick = () => {
       if (!currentRoom || !db || roomState?.turnId !== playerId) return;
+      const me = playersMap[playerId] || {};
+      if (me.customUsed || me.eliminated) return;
       const targetId = document.getElementById("targetSelect").value;
       if (!targetId) return;
       const q = document.getElementById("customQ").value.trim();
@@ -658,15 +752,15 @@
       const ans = Number(document.getElementById("cAns").value || 0);
       const lvl = document.getElementById("customLvl").value;
       if (!q || opts.length < 2) { document.getElementById("customStatus").textContent = "اكتب السؤال وخيارين على الأقل."; return; }
-      const me = playersMap[playerId] || {};
       const target = playersMap[targetId] || {};
-      db.ref("rooms/" + currentRoom).update({
+      const roomRef = db.ref("rooms/" + currentRoom);
+      roomRef.update({
         activeAttack: { fromId: playerId, fromName: me.name || "متسابق", targetId, targetName: target.name || "متسابق", cat: "تأليف اللاعب (" + lvl + ")", q, opts, ans: Math.min(ans, opts.length - 1), note: "" }
       });
-      db.ref(`rooms/${currentRoom}/players/${playerId}/askedCount`).set((me.askedCount ?? 0) + 1);
+      roomRef.child(`players/${playerId}`).update({ askedCount: (me.askedCount ?? 0) + 1, customUsed: true });
       document.getElementById("customQ").value = "";
       [0,1,2,3].forEach((i) => (document.getElementById("cOpt" + i).value = ""));
-      document.getElementById("customStatus").textContent = "تم توجيه سؤالك المؤلَّف إلى الخصم.";
+      document.getElementById("customStatus").textContent = "تم توجيه سؤالك المؤلَّف (واستُنفد حقك لمرة واحدة في هذه المباراة).";
     };
 
     document.getElementById("sendChatBtn").onclick = () => {
