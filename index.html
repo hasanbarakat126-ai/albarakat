@@ -69,7 +69,7 @@
       border: 1px solid var(--border);
       padding: 10px 14px;
     }
-    input, select { flex: 1; min-width: 140px; background: #fff; color: var(--text); }
+    input, select { flex: 1 1 160px; min-width: 140px; max-width: 100%; background: #fff; color: var(--text); }
     button {
       cursor: pointer;
       background: var(--primary);
@@ -205,7 +205,7 @@
         <button id="clearHistoryBtn" type="button" class="secondary">تصفير سجل الكروت الملعوبة</button>
       </div>
       <div id="errorBox" class="error-box"></div>
-      <div class="hint">لكل لاعب <strong>4 بطاقات</strong>، مع لوحة سؤال مشتركة يراها الجميع، وكشف الإجابة وشرحها، وسؤال اختياري واحد لكل لاعب، وإقصاء تدريجي للأضعف كل 3 أسئلة إذا كان العدد 5 لاعبين فأكثر.</div>
+      <div class="hint">لكل لاعب <strong>4 بطاقات</strong>، مع لوحة سؤال مشتركة يراها الجميع، وكشف الإجابة وشرحها، وسؤال اختياري واحد لكل لاعب، وإقصاء تدريجي للأضعف كل 3 أسئلة إذا كان العدد 5 لاعبين فأكثر، ومنع تكرار الأسئلة لمدة 24 ساعة.</div>
     </section>
 
     <section id="waitingCard" class="card hidden">
@@ -319,12 +319,14 @@
     };
 
     const ELIMINATION_EVERY = 3;
+    const COOLDOWN_HOURS = 24;
+    const COOLDOWN_MS = COOLDOWN_HOURS * 60 * 60 * 1000;
 
     const DECK_POOL = [
-      { key:"q1", cat:"نحو", lvl:"hard", q:"ما إعراب «المستثنى» في: ما حضر الطلابُ إلا زيداً؟", opts:["مستثنى منصوب وجوباً","بدل مرفوع","مفعول به","حال"], ans:0, note:"الأشهر في المقررات: مستثنى منصوب." },
+      { key:"q1", cat:"نحو", lvl:"hard", q:"ما إعراب «المستثنى» في: ما حضر الطلابُ إلا زيدًا؟", opts:["مستثنى منصوب جوازًا","بدل مرفوع","مفعول به","حال"], ans:0, note:"الكلام تام منفي؛ فيجوز النصب على الاستثناء أو الإتباع على البدلية (زيدٌ)." },
       { key:"q2", cat:"نحو", lvl:"hard", q:"في «لا رجلَ في الدارِ»، ما حكم اسم لا النافية للجنس؟", opts:["مبني على الفتح","منصوب بالفتحة","مرفوع","مجرور"], ans:0, note:"اسم لا المفرد يُبنى على ما يُنصب به في محل نصب." },
       { key:"q3", cat:"صرف", lvl:"hard", q:"أصل الألف في «مِيزان» واو؛ ما نوع الإبدال؟", opts:["إبدال الواو ياءً لسكونها وانكسار ما قبلها","إعلال بالحذف","قلب مكاني","إدغام"], ans:0, note:"مِوزان ← مِيزان." },
-      { key:"q4", cat:"بلاغة", lvl:"hard", q:"«أتاك الربيعُ الطلقُ يختالُ ضاحكاً» يتضمن:", opts:["استعارة مكنية","تشبيهاً بليغاً","كناية عن نسبة","جناساً ناقصاً"], ans:0, note:"شُبِّه الربيع بإنسان يختال ويضحك." },
+      { key:"q4", cat:"بلاغة", lvl:"hard", q:"«أتاك الربيعُ الطلقُ يختالُ ضاحكًا» يتضمن:", opts:["استعارة مكنية","تشبيهاً بليغاً","كناية عن نسبة","جناساً ناقصاً"], ans:0, note:"شُبِّه الربيع بإنسان يختال ويضحك." },
       { key:"q5", cat:"أدب", lvl:"hard", q:"مَن صاحب لامية العرب؟", opts:["الشنفرى","تأبط شراً","امرؤ القيس","طرفة بن العبد"], ans:0, note:"الشنفرى الأزدي من شعراء الصعاليك." },
       { key:"q6", cat:"نحو", lvl:"med", q:"ما علامة نصب جمع المؤنث السالم؟", opts:["الكسرة نيابة عن الفتحة","الفتحة","الياء","الألف"], ans:0, note:"علامة فرعية للنصب." },
       { key:"q7", cat:"صرف", lvl:"med", q:"ما وزن كلمة «مِفتاح»؟", opts:["مِفعال","مَفعَل","فَعّال","مُفتَعِل"], ans:0, note:"اسم آلة مشتق على وزن مِفعال." },
@@ -352,10 +354,26 @@
     const playerId = localStorage.getItem("barakat_duel_pid") || ("d_" + Math.random().toString(36).slice(2, 9));
     localStorage.setItem("barakat_duel_pid", playerId);
 
-    function getLocalUsed() { try { return JSON.parse(localStorage.getItem("barakat_used_keys") || "[]"); } catch { return []; } }
-    function markLocalUsed(keys) {
-      const merged = Array.from(new Set([...getLocalUsed(), ...keys])).slice(-200);
-      localStorage.setItem("barakat_used_keys", JSON.stringify(merged));
+    function getCooldownMap() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("barakat_cooldown_keys") || "{}");
+        const now = Date.now();
+        const cleaned = {};
+        for (const [k, ts] of Object.entries(raw)) {
+          if (typeof ts === "number" && now - ts < COOLDOWN_MS) cleaned[k] = ts;
+        }
+        localStorage.setItem("barakat_cooldown_keys", JSON.stringify(cleaned));
+        return cleaned;
+      } catch {
+        return {};
+      }
+    }
+
+    function markCooldownKeys(keys) {
+      const map = getCooldownMap();
+      const now = Date.now();
+      keys.forEach((k) => { if (k) map[k] = now; });
+      localStorage.setItem("barakat_cooldown_keys", JSON.stringify(map));
     }
 
     const presetRoom = (new URLSearchParams(location.search).get("room") || "").trim().toUpperCase();
@@ -392,14 +410,31 @@
     } catch (e) { setBadge("err", "خطأ تهيئة"); showError(e.message || String(e)); }
 
     function pickUniqueCards(n, roomUsedObj = {}) {
-      const roomUsed = new Set(Object.keys(roomUsedObj || {}));
-      const localUsed = new Set(getLocalUsed());
-      const handKeys = new Set(Object.values(playersMap || {}).flatMap((p) => (p.hand || []).map((c) => c.key)));
-      let candidates = DECK_POOL.filter((q) => !roomUsed.has(q.key) && !localUsed.has(q.key) && !handKeys.has(q.key));
-      if (candidates.length < n) candidates = DECK_POOL.filter((q) => !roomUsed.has(q.key) && !handKeys.has(q.key));
+      const now = Date.now();
+      const roomUsed = new Set(
+        Object.entries(roomUsedObj || {})
+          .filter(([, v]) => v === true || (typeof v === "number" && now - v < COOLDOWN_MS))
+          .map(([k]) => k)
+      );
+      const localCooldown = new Set(Object.keys(getCooldownMap()));
+      const handKeys = new Set(
+        Object.values(playersMap || {}).flatMap((p) => (p.hand || []).map((c) => c.key))
+      );
+      let candidates = DECK_POOL.filter(
+        (q) => !roomUsed.has(q.key) && !localCooldown.has(q.key) && !handKeys.has(q.key)
+      );
+      if (candidates.length < n) {
+        candidates = DECK_POOL.filter((q) => !roomUsed.has(q.key) && !handKeys.has(q.key));
+      }
       if (candidates.length < n) candidates = [...DECK_POOL];
-      const chosen = [...candidates].sort(() => Math.random() - 0.5).slice(0, n).map((q, i) => ({ ...q, id: "c_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 5) }));
-      markLocalUsed(chosen.map((c) => c.key));
+      const chosen = [...candidates]
+        .sort(() => Math.random() - 0.5)
+        .slice(0, n)
+        .map((q, i) => ({
+          ...q,
+          id: "c_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 5)
+        }));
+      markCooldownKeys(chosen.map((c) => c.key));
       return chosen;
     }
 
@@ -537,7 +572,7 @@
       if (lr) {
         lrBox.classList.remove("hidden");
         lrBox.innerHTML = `<div><strong>نتيجة آخر سؤال:</strong> ${esc(lr.q)}</div>
-          <div style="color:${lr.ok ? "var(--ok)" : "var(--err)"}; font-weight:700;">${lr.ok ? "إجابة صحيحة" : "إجابة خاطئة"} — أجاب ${esc(lr.targetName)} بـ: ${esc(lr.chosenText)}</div>
+          <div style="color:${lr.ok ? "var(--ok)" : "var(--err)"}; font-weight:700;">${lr.ok ? "إجابة صحيحة" : "إجابة خاطئة"} — أجاب/ت ${esc(lr.targetName)} بـ: ${esc(lr.chosenText)}</div>
           <div><strong>الإجابة الصحيحة:</strong> ${esc(lr.correctText)}</div>
           ${lr.note ? `<div class="hint">${esc(lr.note)}</div>` : ""}
           ${lr.eliminatedName ? `<div style="color:var(--err); font-weight:700; margin-top:6px;">استُبعد المتسابق الأضعف: ${esc(lr.eliminatedName)}</div>` : ""}`;
@@ -592,7 +627,7 @@
       const updates = {};
       updates[`players/${playerId}/hand`] = nextHand;
       updates[`players/${playerId}/askedCount`] = (me.askedCount ?? 0) + 1;
-      if (card.key) updates[`usedKeys/${card.key}`] = true;
+      if (card.key) updates[`usedKeys/${card.key}`] = Date.now();
       updates["activeAttack"] = {
         fromId: playerId, fromName: me.name || "متسابق",
         targetId, targetName: target.name || "متسابق",
@@ -695,7 +730,7 @@
       const ids = Object.keys(playersMap || {});
       const updates = {};
       ids.forEach((id) => {
-        updates[`players/${id}/hand`] = pickUniqueCards(4, {});
+        updates[`players/${id}/hand`] = pickUniqueCards(4, roomState?.usedKeys || {});
         updates[`players/${id}/hearts`] = roomState?.hearts || 3;
         updates[`players/${id}/swapsLeft`] = roomState?.swaps ?? 2;
         updates[`players/${id}/score`] = 0;
@@ -711,13 +746,15 @@
       updates["winner"] = null;
       updates["activeAttack"] = null;
       updates["lastResult"] = null;
-      updates["usedKeys"] = {};
       roomRef.update(updates);
     }
 
     document.getElementById("createRoomBtn").onclick = () => enterRoom(randomCode(), true);
     document.getElementById("joinRoomBtn").onclick = () => enterRoom(document.getElementById("roomCode").value, false);
-    document.getElementById("clearHistoryBtn").onclick = () => { localStorage.removeItem("barakat_used_keys"); alert("تم تصفير سجل الكروت الملعوبة على هذا الجهاز."); };
+    document.getElementById("clearHistoryBtn").onclick = () => {
+      localStorage.removeItem("barakat_cooldown_keys");
+      alert("تم تصفير سجل الكروت الملعوبة على هذا الجهاز.");
+    };
     document.getElementById("copyCodeBtn").onclick = () => { navigator.clipboard?.writeText(currentRoom || ""); document.getElementById("copyMsg").textContent = "تم نسخ الرمز."; };
     document.getElementById("copyLinkBtn").onclick = () => { navigator.clipboard?.writeText(`${location.origin}${location.pathname}?room=${encodeURIComponent(currentRoom || "")}`); document.getElementById("copyMsg").textContent = "تم نسخ رابط الدعوة."; };
     document.getElementById("levelFilter").onchange = () => currentRoom && renderAll(db.ref("rooms/" + currentRoom));
