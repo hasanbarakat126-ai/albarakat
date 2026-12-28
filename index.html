@@ -375,7 +375,7 @@
           </select>
           <button id="sendCustomBtn" type="button">توجيه السؤال للخصم</button>
         </div>
-        <div id="customStatus" class="hint">وضع مؤقت لهذه الليلة: يمكنك إرسال أسئلة من تأليفك بلا حد ما دام لا يوجد سؤال نشط.</div>
+        <div id="customStatus" class="hint">وضع مؤقت لهذه الليلة: يمكنك إرسال أسئلة من تأليفك بلا حد.</div>
       </div>
 
       <div class="card">
@@ -836,7 +836,7 @@
 
       const sendCustomBtn = document.getElementById("sendCustomBtn");
       const customStatus = document.getElementById("customStatus");
-      const canSendCustom = !roomState.winner && !tb && !iAmOut && !atk && activeOpponents.length > 0;
+      const canSendCustom = !roomState.winner && !tb && !iAmOut && activeOpponents.length > 0;
       sendCustomBtn.disabled = !canSendCustom;
       sendCustomBtn.textContent = "توجيه السؤال للخصم";
       customStatus.textContent = `وضع مؤقت لهذه الليلة: أرسلت ${me.askedCount ?? 0} سؤالًا حتى الآن، ويمكنك الاستمرار بلا حد.`;
@@ -1089,7 +1089,7 @@
     };
 
     document.getElementById("sendCustomBtn").onclick = () => {
-      if (!currentRoom || !db || roomState?.winner || roomState?.tieBreaker || roomState?.activeAttack) return;
+      if (!currentRoom || !db || roomState?.winner || roomState?.tieBreaker) return;
       const me = playersMap[playerId] || {};
       if (me.eliminated) return;
       const targetId = document.getElementById("targetSelect").value;
