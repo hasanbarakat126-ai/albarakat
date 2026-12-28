@@ -60,6 +60,49 @@
       margin-bottom: 14px;
       box-shadow: 0 4px 14px rgba(0,0,0,0.04);
     }
+    .welcome-card {
+      text-align: center;
+      padding: 40px 24px;
+      border-top: 5px solid var(--accent);
+    }
+    .welcome-title {
+      font-size: 2rem;
+      color: var(--primary-dark);
+      margin: 0 0 10px;
+    }
+    .contact-label {
+      font-size: 1.1rem;
+      color: var(--muted);
+      margin: 12px 0 2px;
+    }
+    .welcome-author {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 10px;
+    }
+    .email-link {
+      display: inline-block;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      text-decoration: none;
+      direction: ltr;
+      unicode-bidi: isolate;
+      margin: 4px 0 12px;
+    }
+    .email-link:hover { text-decoration: underline; }
+    .advice-note {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin: 6px 0 26px;
+    }
+    .enter-btn {
+      font-size: 1.25rem;
+      padding: 12px 38px;
+      border-radius: 12px;
+    }
     .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
     input, select, button {
@@ -188,7 +231,23 @@
       </div>
     </header>
 
-    <section id="lobbyCard" class="card">
+    <section id="welcomeCard" class="card welcome-card">
+      <h2 class="welcome-title">مسابقة البركات</h2>
+      <p class="contact-label">للتواصل مع مصمم اللعبة</p>
+      <p class="welcome-author">بركات عبد الكريم خضرة</p>
+      <p class="contact-label">البريد الإلكتروني</p>
+      <div>
+        <a class="email-link" href="mailto:hasanbarakat126@gmail.com">hasanbarakat126@gmail.com</a>
+      </div>
+      <div class="row" style="justify-content:center; margin-bottom:10px;">
+        <button id="copyEmailBtn" type="button" class="secondary">نسخ البريد الإلكتروني</button>
+      </div>
+      <div id="emailCopyMsg" class="hint"></div>
+      <p class="advice-note">لا تبخلوا عليه بالنصيحة</p>
+      <button id="enterGameBtn" type="button" class="enter-btn">بدء اللعبة</button>
+    </section>
+
+    <section id="lobbyCard" class="card hidden">
       <h2>إعداد غرفة المبارزة</h2>
       <div class="grid-2" style="margin-bottom:10px;">
         <input id="playerName" type="text" placeholder="اسمك (مثال: أبو الحسن)" maxlength="30" />
@@ -206,6 +265,7 @@
       </div>
       <div id="errorBox" class="error-box"></div>
       <div class="hint">لكل لاعب <strong>4 بطاقات</strong>، مع لوحة سؤال مشتركة يراها الجميع، وكشف الإجابة وشرحها، وسؤال اختياري واحد لكل لاعب، وإقصاء تدريجي للأضعف كل 3 أسئلة إذا كان العدد 5 لاعبين فأكثر، ومنع تكرار الأسئلة لمدة 24 ساعة.</div>
+      <div id="poolStatus" class="hint">جاري فحص بنك الأسئلة الخارجي...</div>
     </section>
 
     <section id="waitingCard" class="card hidden">
@@ -345,14 +405,54 @@
 
     const connBadge = document.getElementById("connBadge");
     const errorBox = document.getElementById("errorBox");
+    const welcomeCard = document.getElementById("welcomeCard");
     const lobbyCard = document.getElementById("lobbyCard");
     const waitingCard = document.getElementById("waitingCard");
     const gameCard = document.getElementById("gameCard");
     const roomLabel = document.getElementById("roomLabel");
+    const poolStatus = document.getElementById("poolStatus");
 
     let db = null, currentRoom = null, roomState = null, playersMap = {}, connectedOnce = false;
+    let EXTERNAL_POOL = null;
+
     const playerId = localStorage.getItem("barakat_duel_pid") || ("d_" + Math.random().toString(36).slice(2, 9));
     localStorage.setItem("barakat_duel_pid", playerId);
+
+    async function loadExternalQuestions() {
+      try {
+        const res = await fetch("./questions.json?v=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) {
+          poolStatus.textContent = "بنك الأسئلة: الاحتياط الداخلي (" + DECK_POOL.length + " سؤالاً).";
+          return;
+        }
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const valid = data.filter((q) => q && q.q && Array.isArray(q.opts) && q.opts.length >= 2);
+          if (valid.length > 0) {
+            EXTERNAL_POOL = valid.map((q, idx) => ({
+              key: q.key || ("ext_" + idx),
+              cat: q.cat || "عام",
+              lvl: q.lvl || "med",
+              q: q.q,
+              opts: q.opts,
+              ans: typeof q.ans === "number" ? q.ans : 0,
+              note: q.note || ""
+            }));
+            poolStatus.textContent = "بنك الأسئلة: متصل بـ questions.json (" + EXTERNAL_POOL.length + " سؤالاً).";
+            return;
+          }
+        }
+        poolStatus.textContent = "بنك الأسئلة: الاحتياط الداخلي (" + DECK_POOL.length + " سؤالاً).";
+      } catch {
+        poolStatus.textContent = "بنك الأسئلة: الاحتياط الداخلي (" + DECK_POOL.length + " سؤالاً).";
+      }
+    }
+
+    function getActivePool() {
+      return (EXTERNAL_POOL && EXTERNAL_POOL.length > 0) ? EXTERNAL_POOL : DECK_POOL;
+    }
+
+    loadExternalQuestions();
 
     function getCooldownMap() {
       try {
@@ -384,7 +484,13 @@
     function setBadge(s, t) { connBadge.className = "status-badge " + s; connBadge.textContent = t; }
     function esc(s) { return String(s).replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
     function randomCode() { const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; return Array.from({ length: 4 }, () => ch[Math.floor(Math.random() * ch.length)]).join(""); }
-    function showScreen(el) { [lobbyCard, waitingCard, gameCard].forEach((x) => x.classList.add("hidden")); el.classList.remove("hidden"); }
+    function showScreen(el) { [welcomeCard, lobbyCard, waitingCard, gameCard].forEach((x) => x.classList.add("hidden")); el.classList.remove("hidden"); }
+
+    document.getElementById("copyEmailBtn").onclick = () => {
+      navigator.clipboard?.writeText("hasanbarakat126@gmail.com");
+      document.getElementById("emailCopyMsg").textContent = "تم نسخ البريد الإلكتروني.";
+    };
+    document.getElementById("enterGameBtn").onclick = () => showScreen(lobbyCard);
 
     window.addEventListener("error", (ev) => showError("خطأ في الصفحة: " + (ev.message || "تعذر تشغيل السكربت")));
 
@@ -410,6 +516,7 @@
     } catch (e) { setBadge("err", "خطأ تهيئة"); showError(e.message || String(e)); }
 
     function pickUniqueCards(n, roomUsedObj = {}) {
+      const pool = getActivePool();
       const now = Date.now();
       const roomUsed = new Set(
         Object.entries(roomUsedObj || {})
@@ -420,13 +527,13 @@
       const handKeys = new Set(
         Object.values(playersMap || {}).flatMap((p) => (p.hand || []).map((c) => c.key))
       );
-      let candidates = DECK_POOL.filter(
+      let candidates = pool.filter(
         (q) => !roomUsed.has(q.key) && !localCooldown.has(q.key) && !handKeys.has(q.key)
       );
       if (candidates.length < n) {
-        candidates = DECK_POOL.filter((q) => !roomUsed.has(q.key) && !handKeys.has(q.key));
+        candidates = pool.filter((q) => !roomUsed.has(q.key) && !handKeys.has(q.key));
       }
-      if (candidates.length < n) candidates = [...DECK_POOL];
+      if (candidates.length < n) candidates = [...pool];
       const chosen = [...candidates]
         .sort(() => Math.random() - 0.5)
         .slice(0, n)
