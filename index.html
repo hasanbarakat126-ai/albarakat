@@ -264,7 +264,7 @@
         <button id="clearHistoryBtn" type="button" class="secondary">تصفير سجل الكروت الملعوبة</button>
       </div>
       <div id="errorBox" class="error-box"></div>
-      <div class="hint">لكل لاعب <strong>4 بطاقات</strong>، مع لوحة سؤال مشتركة يراها الجميع، وكشف الإجابة وشرحها، وسؤال اختياري واحد لكل لاعب، وإقصاء تدريجي للأضعف كل 3 أسئلة إذا كان العدد 5 لاعبين فأكثر، ومنع تكرار الأسئلة لمدة 24 ساعة.</div>
+      <div class="hint">لكل لاعب <strong>4 بطاقات</strong>، مع لوحة سؤال مشتركة يراها الجميع، وكشف الإجابة وشرحها، وسؤال اختياري واحد لكل لاعب، وإقصاء تدريجي للأضعف كل 3 أسئلة إذا كان العدد 5 لاعبين فأكثر، ومنع تكرار الأسئلة لمدة 24 ساعة. <strong>الفوز بالنقاط أولًا ثم القلوب عند التعادل</strong> (ولا تُحسب البطاقات المتبقية).</div>
       <div id="poolStatus" class="hint">جاري فحص بنك الأسئلة الخارجي...</div>
     </section>
 
@@ -417,6 +417,25 @@
 
     const playerId = localStorage.getItem("barakat_duel_pid") || ("d_" + Math.random().toString(36).slice(2, 9));
     localStorage.setItem("barakat_duel_pid", playerId);
+
+    function getWinner(playersObj) {
+      return Object.entries(playersObj || {})
+        .map(([, p]) => ({
+          name: p.name || "متسابق",
+          score: p.score ?? 0,
+          hearts: p.hearts ?? 0,
+          active: (p.askedCount ?? 0) + (p.answeredCount ?? 0) > 0
+        }))
+        .filter((x) => x.active)
+        .sort((a, b) => {
+          // 1. النقاط الموحّدة أولًا
+          if (b.score !== a.score) return b.score - a.score;
+          // 2. القلوب عند التعادل
+          if (b.hearts !== a.hearts) return b.hearts - a.hearts;
+          // 3. لا يُحسب عدد البطاقات المتبقية
+          return a.name.localeCompare(b.name, "ar");
+        });
+    }
 
     async function loadExternalQuestions() {
       try {
@@ -601,7 +620,7 @@
         const elimEnabled = totalPlayers >= 5;
         document.getElementById("waitMeta").textContent = `القلوب: ${roomState.hearts || 3} | الجولات: ${roomState.maxRounds || 8} | التبديلات: ${roomState.swaps ?? 2}`;
         document.getElementById("roundLabel").textContent = `الجولة ${roomState.round || 1}/${roomState.maxRounds || 8}`;
-        document.getElementById("elimLabel").textContent = elimEnabled ? `إقصاء الأضعف كل ${ELIMINATION_EVERY} أسئلة (الأسئلة: ${roomState.qCount || 0})` : "نظام القلوب والجولات";
+        document.getElementById("elimLabel").textContent = elimEnabled ? `إقصاء الأضعف كل ${ELIMINATION_EVERY} أسئلة (الأسئلة: ${roomState.qCount || 0})` : "نظام النقاط ثم القلوب";
         showScreen(roomState.status === "playing" ? gameCard : waitingCard);
         renderAll(roomRef);
       });
@@ -636,7 +655,7 @@
         const handLen = Array.isArray(p.hand) ? p.hand.length : 0;
         const html = `<div><strong>${esc(p.name || "متسابق")}</strong> ${p.online ? "🟢" : "⚪"}</div>
           <div>الحالة: ${hStr}</div>
-          <div class="hint">البطاقات: ${handLen} | التبديلات: ${p.swapsLeft ?? 0} | النقاط: ${p.score ?? 0}</div>`;
+          <div class="hint"><strong>النقاط: ${p.score ?? 0}</strong> | التبديلات: ${p.swapsLeft ?? 0} | البطاقات: ${handLen}</div>`;
         const w = document.createElement("div"); w.className = "player-card"; w.innerHTML = html; waitBox.appendChild(w);
         const s = document.createElement("div");
         s.className = "player-card" + (roomState.turnId === id && !isOut ? " turn" : "") + (isOut ? " out" : "");
@@ -800,17 +819,9 @@
       if (alive.length === 1) {
         winner = `انتهت المبارزة! الفائز: ${alive[0][1].name || "متسابق"}`;
       } else if (totalPlayers < 5 && nextRound > (roomState.maxRounds || 8)) {
-        const ranked = Object.entries(snap)
-          .map(([, p]) => ({
-            name: p.name || "متسابق",
-            score: p.score ?? 0,
-            hearts: p.hearts ?? 0,
-            active: (p.askedCount ?? 0) + (p.answeredCount ?? 0) > 0
-          }))
-          .filter((x) => x.active)
-          .sort((a, b) => (b.score - a.score) || (b.hearts - a.hearts));
+        const ranked = getWinner(snap);
         if (!ranked.length || (ranked.length > 1 && ranked[0].score === ranked[1].score && ranked[0].hearts === ranked[1].hearts)) {
-          winner = "انتهت الجولات — تعادل ولا يوجد فائز حاسم";
+          winner = "انتهت الجولات — تعادل في النقاط والقلوب (يُحسم بسؤال فاصل)";
         } else {
           winner = `انتهت الجولات! الفائز: ${ranked[0].name}`;
         }
