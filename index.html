@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مسابقة البركات — الغرف والرموز</title>
+  <title>مسابقة البركات — الغرف (رمز 4 أرقام)</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -92,6 +92,13 @@
       border-radius: 10px;
       font-size: 1rem;
       width: 100%;
+    }
+
+    .code-input {
+      text-align: center;
+      letter-spacing: 6px;
+      font-weight: 700;
+      font-size: 1.25rem !important;
     }
 
     .lobby-box {
@@ -260,18 +267,18 @@
         <span id="bank-count" class="badge">جارٍ التحميل...</span>
         <span id="room-badge" class="badge hidden">الغرفة: —</span>
       </div>
-      <div id="turn-label" class="badge">واجهة الدخول</div>
+      <div id="turn-label" class="badge">واجهة الغرف</div>
     </div>
 
-    <!-- شاشة الدخول الأصلية: إنشاء غرفة أو دخول برمز -->
+    <!-- واجهة الغرف: إنشاء غرفة أو دخول برمز 4 أرقام -->
     <div id="entry-screen" class="entry-screen">
       <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
-      <div style="color:var(--muted);font-size:0.95rem;">أنشئ غرفة جديدة وشارك رمزها، أو أدخل رمز غرفة موجودة.</div>
+      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة مكوّن من 4 أرقام بسيطة فقط (مثال: 4829).</div>
 
       <div class="entry-grid">
         <div class="entry-card">
           <strong>إنشاء غرفة جديدة</strong>
-          <input id="create-name" type="text" placeholder="اسمك (مثال: أبو الحسن)" />
+          <input id="create-name" type="text" placeholder="اسمك" />
           <select id="create-seats">
             <option value="2" selected>غرفة لاعبين (2)</option>
             <option value="3">غرفة 3 لاعبين</option>
@@ -281,9 +288,9 @@
         </div>
 
         <div class="entry-card">
-          <strong>دخول غرفة برمز</strong>
+          <strong>دخول غرفة برمز (4 أرقام)</strong>
           <input id="join-name" type="text" placeholder="اسمك" />
-          <input id="join-code" type="text" placeholder="رمز الغرفة (مثال: BRK42)" maxlength="10" />
+          <input id="join-code" class="code-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" />
           <button id="join-room-btn" class="btn" type="button">دخول الغرفة</button>
         </div>
       </div>
@@ -294,14 +301,14 @@
     <div id="lobby-box" class="lobby-box hidden">
       <div id="lobby-status"></div>
       <div class="controls" style="justify-content:center;">
-        <button id="add-guest-btn" class="btn" type="button">إضافة لاعب ثاني (محلي/تجريبي)</button>
-        <button id="leave-room-btn" class="btn" type="button">العودة لشاشة الغرف</button>
+        <button id="add-guest-btn" class="btn" type="button">إضافة لاعب (تجريبي)</button>
+        <button id="leave-room-btn" class="btn" type="button">العودة لواجهة الغرف</button>
       </div>
     </div>
 
     <div id="players-bar" class="players hidden"></div>
 
-    <!-- منطقة اللعب (لا تظهر إلا بعد اكتمال اللاعبين) -->
+    <!-- منطقة اللعب (مخفية حتى يكتمل اللاعبون) -->
     <div id="game-area" class="hidden">
       <div id="turn-timer-box" class="turn-timer">
         <div class="turn-timer-header">
@@ -332,7 +339,7 @@
   <script>
     const TURN_TIMEOUT_MS = 30000;
     const AUTO_ADVANCE_DELAY_MS = 1200;
-    const STORAGE_PREFIX = "barakat_room_v1_";
+    const STORAGE_PREFIX = "barakat_room4_";
 
     let turnTimerInterval = null;
     let advanceTimeoutId = null;
@@ -353,17 +360,17 @@
       lastEvent: null
     };
 
-    function generateCode() {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "BRK";
-      for (let i = 0; i < 3; i++) {
-        code += chars[Math.floor(Math.random() * chars.length)];
-      }
-      return code;
+    function generateFourDigitCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function normalizeFourDigitCode(raw) {
+      const digits = String(raw || "").replace(/\D/g, "").slice(0, 4);
+      return digits.length === 4 ? digits : null;
     }
 
     function roomStorageKey(code) {
-      return STORAGE_PREFIX + String(code || "").trim().toUpperCase();
+      return STORAGE_PREFIX + code;
     }
 
     function loadSavedRoom(code) {
@@ -434,7 +441,7 @@
         playersBar.classList.add("hidden");
         gameArea.classList.add("hidden");
         roomBadge.classList.add("hidden");
-        turnLabel.textContent = "واجهة الدخول";
+        turnLabel.textContent = "واجهة الغرف";
         return;
       }
 
@@ -453,7 +460,7 @@
         lobbyBox.classList.remove("hidden");
         gameArea.classList.add("hidden");
         document.getElementById("lobby-status").innerHTML =
-          `<strong>بانتظار اكتمال اللاعبين (${count} / ${needed})</strong><br/>شارك رمز الغرفة <code>${room.code}</code> لبدء الجولة.`;
+          `<strong>بانتظار اكتمال اللاعبين (${count} / ${needed})</strong><br/>رمز الغرفة: <strong style="letter-spacing:3px;">${room.code}</strong>`;
         turnLabel.textContent = `انتظار (${count}/${needed})`;
       } else {
         lobbyBox.classList.add("hidden");
@@ -666,11 +673,15 @@
       }, 250);
     }
 
+    document.getElementById("join-code").addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
+    });
+
     document.getElementById("create-room-btn").addEventListener("click", () => {
       hideEntryError();
       const name = (document.getElementById("create-name").value || "").trim() || "اللاعب 1";
       const seats = Number(document.getElementById("create-seats").value || 2);
-      const code = generateCode();
+      const code = generateFourDigitCode();
 
       gameRoom.code = code;
       gameRoom.requiredPlayers = seats;
@@ -688,15 +699,15 @@
     document.getElementById("join-room-btn").addEventListener("click", () => {
       hideEntryError();
       const name = (document.getElementById("join-name").value || "").trim() || "لاعب جديد";
-      const code = (document.getElementById("join-code").value || "").trim().toUpperCase();
+      const code = normalizeFourDigitCode(document.getElementById("join-code").value);
       if (!code) {
-        showEntryError("أدخل رمز الغرفة أولًا.");
+        showEntryError("أدخل رمزًا مكوّنًا من 4 أرقام فقط.");
         return;
       }
 
       const saved = loadSavedRoom(code);
       if (!saved) {
-        showEntryError("لم يتم العثور على غرفة بهذا الرمز في هذا المتصفح. أنشئ غرفة جديدة أو تأكد من الرمز.");
+        showEntryError("لا توجد غرفة بهذا الرمز في هذا الجهاز. أنشئ غرفة جديدة أولًا.");
         return;
       }
 
