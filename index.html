@@ -128,7 +128,7 @@
 
     .players {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
@@ -139,6 +139,12 @@
       padding: 10px 12px;
       background: #f8fafc;
       display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .player-row {
+      display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
@@ -148,6 +154,24 @@
       border-color: var(--primary);
       background: #f0fdfa;
       box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+    }
+
+    .player-card.excluded {
+      opacity: 0.72;
+      background: #fef2f2;
+      border-color: #fecaca;
+    }
+
+    .mini-btn {
+      padding: 4px 10px;
+      font-size: 0.85rem;
+      border-radius: 8px;
+      border: 1px solid var(--primary);
+      background: #fff;
+      color: var(--primary);
+      font-weight: 700;
+      cursor: pointer;
+      align-self: flex-start;
     }
 
     .hand-box {
@@ -304,7 +328,7 @@
 
     <div id="entry-screen" class="entry-screen">
       <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
-      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — كل لاعب يملك 4 بطاقات أسئلة عشوائية ويوجه إحداها للاعب آخر (حتى 6 لاعبين، انتقال تلقائي بعد 60 ثانية خمول).</div>
+      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — كل لاعب يملك 4 بطاقات أسئلة عشوائية ويوجه إحداها للاعب آخر (حتى 6 لاعبين، استبعاد الخامل بعد 60 ثانية مع بقائه في الغرفة).</div>
 
       <div class="entry-grid">
         <div class="entry-card">
@@ -399,12 +423,11 @@
       phase: "choose", // "choose" | "answer"
       phaseStartedAt: null,
       turnIndex: 0,
-      targetIndex: 1,
       activeCard: null, // { ownerId, targetId, qIndex, answered, chosenIdx, isCorrect }
       questions: [],
       recentHistory: [],
       lastSummary: "",
-      players: [] // { id, name, score, hand: [qIndex, ...] }
+      players: [] // { id, name, score, activeInGame, hand: [qIndex, ...] }
     };
 
     function isCloudEnabled() {
@@ -429,6 +452,35 @@
     function normalizeFourDigitCode(raw) {
       const digits = String(raw || "").replace(/\D/g, "").slice(0, 4);
       return digits.length === 4 ? digits : null;
+    }
+
+    function normalizePlayers(players) {
+      return (Array.isArray(players) ? players : []).map((p) => ({
+        ...p,
+        score: Number(p.score) || 0,
+        activeInGame: p.activeInGame !== false,
+        hand: Array.isArray(p.hand) ? p.hand : []
+      }));
+    }
+
+    function getActiveIndices(players) {
+      const indices = [];
+      players.forEach((p, idx) => {
+        if (p.activeInGame !== false) indices.push(idx);
+      });
+      return indices;
+    }
+
+    function getNextActiveTurnIndex(room, fromIndex) {
+      const activeIndices = getActiveIndices(room.players);
+      if (!activeIndices.length) return 0;
+      for (let step = 1; step <= room.players.length; step++) {
+        const candidate = (fromIndex + step) % room.players.length;
+        if (room.players[candidate] && room.players[candidate].activeInGame !== false) {
+          return candidate;
+        }
+      }
+      return activeIndices[0];
     }
 
     function getUsedIndicesSet(extraExclude = []) {
@@ -513,11 +565,10 @@
         phase: room.phase,
         phaseStartedAt: room.phaseStartedAt || Date.now(),
         turnIndex: room.turnIndex,
-        targetIndex: room.targetIndex,
         activeCard: room.activeCard,
         recentHistory: Array.isArray(room.recentHistory) ? room.recentHistory : [],
         lastSummary: room.lastSummary || "",
-        players: room.players,
+        players: normalizePlayers(room.players),
         updatedAt: Date.now()
       };
     }
@@ -584,11 +635,8 @@
       const elapsed = Date.now() - gameRoom.phaseStartedAt;
       const remainingSec = Math.max(0, Math.ceil((IDLE_TIMEOUT_MS - elapsed) / 1000));
       badge.textContent = `خمول: ${remainingSec} ث`;
-      if (remainingSec <= 10) {
-        badge.classList.add("warn");
-      } else {
-        badge.classList.remove("warn");
-      }
+      if (remainingSec <= 10) badge.classList.add("warn");
+      else badge.classList.remove("warn");
     }
 
     async function handleIdleTimeout(room) {
@@ -597,23 +645,19 @@
       try {
         const currentPlayer = room.players[room.turnIndex % room.players.length];
         if (room.phase === "answer" && room.activeCard) {
-          const owner = room.players.find((p) => p.id === room.activeCard.ownerId);
           const target = room.players.find((p) => p.id === room.activeCard.targetId);
-          if (owner && Array.isArray(owner.hand)) {
-            const pos = owner.hand.indexOf(room.activeCard.qIndex);
-            const replacement = drawUniqueQuestionIndex(owner.hand);
-            if (pos >= 0) owner.hand.splice(pos, 1, replacement);
-          }
-          room.lastSummary = `انتهت مهلة الدقيقة لخمول ${target ? target.name : "اللاعب"} وتم تجاوز السؤال`;
+          if (target) target.activeInGame = false;
+          room.lastSummary = `استُبعد ${target ? target.name : "اللاعب"} من اللعب للخمول (وبقي في الغرفة)`;
         } else {
-          if (currentPlayer && Array.isArray(currentPlayer.hand) && currentPlayer.hand.length) {
-            const replacement = drawUniqueQuestionIndex(currentPlayer.hand);
-            currentPlayer.hand.splice(selectedCardIdx % currentPlayer.hand.length, 1, replacement);
-          }
-          room.lastSummary = `انتهت مهلة الدقيقة لخمول ${currentPlayer ? currentPlayer.name : "اللاعب"} وتم تغيير السؤال`;
+          if (currentPlayer) currentPlayer.activeInGame = false;
+          room.lastSummary = `استُبعد ${currentPlayer ? currentPlayer.name : "اللاعب"} من اللعب للخمول (وبقي في الغرفة)`;
         }
 
-        room.turnIndex = (room.turnIndex + 1) % room.players.length;
+        const activeLeft = getActiveIndices(room.players);
+        if (activeLeft.length > 0) {
+          room.turnIndex = getNextActiveTurnIndex(room, room.turnIndex);
+        }
+
         room.activeCard = null;
         room.phase = "choose";
         room.phaseStartedAt = Date.now();
@@ -635,8 +679,7 @@
           return;
         }
         renderIdleBadge();
-        const elapsed = Date.now() - gameRoom.phaseStartedAt;
-        if (elapsed >= IDLE_TIMEOUT_MS) {
+        if (Date.now() - gameRoom.phaseStartedAt >= IDLE_TIMEOUT_MS) {
           handleIdleTimeout(gameRoom);
         }
       }, 500);
@@ -651,14 +694,14 @@
           const remote = await loadRoomRemote(code);
           if (!remote) return;
 
+          const normalized = normalizePlayers(remote.players);
           const sig = JSON.stringify({
             status: remote.status,
             phase: remote.phase,
             turnIndex: remote.turnIndex,
             activeCard: remote.activeCard,
             lastSummary: remote.lastSummary || "",
-            playersLen: (remote.players || []).length,
-            scores: (remote.players || []).map((p) => p.score)
+            players: normalized.map((p) => ({ id: p.id, score: p.score, activeInGame: p.activeInGame }))
           });
 
           Object.assign(gameRoom, {
@@ -667,11 +710,10 @@
             phase: remote.phase ?? gameRoom.phase,
             phaseStartedAt: remote.phaseStartedAt ?? gameRoom.phaseStartedAt,
             turnIndex: remote.turnIndex ?? gameRoom.turnIndex,
-            targetIndex: remote.targetIndex ?? gameRoom.targetIndex,
             activeCard: remote.activeCard ?? null,
             recentHistory: Array.isArray(remote.recentHistory) ? remote.recentHistory : gameRoom.recentHistory,
             lastSummary: remote.lastSummary ?? gameRoom.lastSummary,
-            players: Array.isArray(remote.players) ? remote.players : gameRoom.players
+            players: normalized.length ? normalized : gameRoom.players
           });
 
           if (sig !== lastRenderedSig) {
@@ -734,17 +776,29 @@
         room.status = "playing";
         if (!room.phaseStartedAt) room.phaseStartedAt = Date.now();
         ensurePlayersHands();
+
+        if (room.players[room.turnIndex] && room.players[room.turnIndex].activeInGame === false) {
+          room.turnIndex = getNextActiveTurnIndex(room, room.turnIndex);
+        }
+
         lobbyBox.classList.add("hidden");
         gameArea.classList.remove("hidden");
         startIdleWatcher();
         renderIdleBadge();
 
+        const activeCount = getActiveIndices(room.players).length;
         const current = room.players[room.turnIndex % Math.max(1, room.players.length)];
         const target = room.activeCard
           ? room.players.find((p) => p.id === room.activeCard.targetId)
           : null;
 
-        if (room.phase === "choose") {
+        if (activeCount === 0) {
+          turnLabel.textContent = "جميع اللاعبين مستبعدون";
+          document.getElementById("hand-box").classList.add("hidden");
+          document.getElementById("question-box").classList.add("hidden");
+          document.getElementById("feedback").textContent =
+            "تم استبعاد جميع اللاعبين للخمول؛ اضغط «إعادة للعب» على أي لاعب لاستئناف الجولة.";
+        } else if (room.phase === "choose") {
           turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
           document.getElementById("hand-box").classList.remove("hidden");
           document.getElementById("question-box").classList.add("hidden");
@@ -766,18 +820,39 @@
 
     function renderPlayers(room) {
       const bar = document.getElementById("players-bar");
-      bar.innerHTML = room.players.map((p, idx) => `
-        <div class="player-card ${room.status === "playing" && idx === room.turnIndex ? "active" : ""}">
-          <span>${p.name}</span>
-          <strong>${p.score} نقطة</strong>
-        </div>
-      `).join("");
+      bar.innerHTML = room.players.map((p, idx) => {
+        const excluded = p.activeInGame === false;
+        const isTurn = room.status === "playing" && !excluded && idx === room.turnIndex;
+        return `
+          <div class="player-card ${isTurn ? "active" : ""} ${excluded ? "excluded" : ""}">
+            <div class="player-row">
+              <span>${p.name} ${excluded ? "(مستبعد)" : ""}</span>
+              <strong>${p.score} نقطة</strong>
+            </div>
+            ${excluded ? `<button class="mini-btn" type="button" data-rejoin-id="${p.id}">إعادة للعب</button>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      bar.querySelectorAll("[data-rejoin-id]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pid = btn.getAttribute("data-rejoin-id");
+          const player = gameRoom.players.find((p) => p.id === pid);
+          if (!player) return;
+          player.activeInGame = true;
+          gameRoom.phaseStartedAt = Date.now();
+          gameRoom.lastSummary = `عاد ${player.name} إلى اللعب`;
+          lastRenderedSig = "";
+          await saveRoomState(gameRoom).catch(() => {});
+          syncScreens(gameRoom);
+        });
+      });
     }
 
     function renderHand(room) {
       const currentPlayer = room.players[room.turnIndex % Math.max(1, room.players.length)];
       const myPlayer = room.players.find((p) => p.id === clientId);
-      const isMyTurn = Boolean(currentPlayer && myPlayer && currentPlayer.id === myPlayer.id);
+      const isMyTurn = Boolean(currentPlayer && myPlayer && currentPlayer.id === myPlayer.id && myPlayer.activeInGame !== false);
       const hand = (myPlayer && Array.isArray(myPlayer.hand)) ? myPlayer.hand : [];
 
       document.getElementById("hand-owner").textContent = isMyTurn
@@ -809,7 +884,8 @@
 
       const select = document.getElementById("target-player-select");
       select.replaceChildren();
-      const targets = room.players.filter((p, idx) => idx !== room.turnIndex || room.players.length === 1);
+      const activePlayers = room.players.filter((p) => p.activeInGame !== false);
+      const targets = activePlayers.filter((p, _, arr) => p.id !== (currentPlayer && currentPlayer.id) || arr.length === 1);
       targets.forEach((p) => {
         const opt = document.createElement("option");
         opt.value = p.id;
@@ -829,7 +905,7 @@
       const opts = item.opts || item.options || [];
       const ansIdx = typeof item.ans === "number" ? item.ans : 0;
       const targetPlayer = room.players.find((p) => p.id === active.targetId);
-      const canAnswer = !active.answered && targetPlayer && targetPlayer.id === clientId;
+      const canAnswer = !active.answered && targetPlayer && targetPlayer.id === clientId && targetPlayer.activeInGame !== false;
 
       document.getElementById("q-cat").textContent =
         `التصنيف: ${item.cat || "عام"} — موجّه إلى: ${targetPlayer ? targetPlayer.name : "—"}`;
@@ -880,7 +956,7 @@
         ? `إجابة صحيحة (+1 نقطة لـ ${targetPlayer.name})${note ? " — " + note : ""}`
         : `إجابة غير صحيحة من ${targetPlayer.name}${note ? " — " + note : ""}`;
 
-      room.turnIndex = (room.turnIndex + 1) % Math.max(1, room.players.length);
+      room.turnIndex = getNextActiveTurnIndex(room, room.turnIndex);
       room.activeCard = null;
       room.phase = "choose";
       room.phaseStartedAt = Date.now();
@@ -910,7 +986,7 @@
       gameRoom.activeCard = null;
       gameRoom.recentHistory = [];
       gameRoom.lastSummary = "";
-      gameRoom.players = [{ id: clientId, name, score: 0, hand: drawHand(HAND_SIZE) }];
+      gameRoom.players = [{ id: clientId, name, score: 0, activeInGame: true, hand: drawHand(HAND_SIZE) }];
 
       try {
         await saveRoomState(gameRoom);
@@ -940,12 +1016,14 @@
 
         Object.assign(gameRoom, saved);
         gameRoom.requiredPlayers = Math.min(MAX_PLAYERS, Number(saved.requiredPlayers) || 6);
-        if (!Array.isArray(gameRoom.players)) gameRoom.players = [];
+        gameRoom.players = normalizePlayers(saved.players);
         if (!Array.isArray(gameRoom.recentHistory)) gameRoom.recentHistory = [];
 
-        const exists = gameRoom.players.some((p) => p.id === clientId);
-        if (!exists && gameRoom.players.length < gameRoom.requiredPlayers) {
-          gameRoom.players.push({ id: clientId, name, score: 0, hand: drawHand(HAND_SIZE) });
+        const existing = gameRoom.players.find((p) => p.id === clientId);
+        if (existing) {
+          existing.activeInGame = true;
+        } else if (gameRoom.players.length < gameRoom.requiredPlayers) {
+          gameRoom.players.push({ id: clientId, name, score: 0, activeInGame: true, hand: drawHand(HAND_SIZE) });
         }
 
         if (gameRoom.players.length >= gameRoom.requiredPlayers) {
@@ -964,7 +1042,7 @@
 
     document.getElementById("send-card-btn").addEventListener("click", async () => {
       const currentPlayer = gameRoom.players[gameRoom.turnIndex % Math.max(1, gameRoom.players.length)];
-      if (!currentPlayer || currentPlayer.id !== clientId) return;
+      if (!currentPlayer || currentPlayer.id !== clientId || currentPlayer.activeInGame === false) return;
 
       const qIndex = currentPlayer.hand[selectedCardIdx];
       if (typeof qIndex !== "number") return;
@@ -994,7 +1072,7 @@
       gameRoom.status = "playing";
       gameRoom.phase = "choose";
       gameRoom.phaseStartedAt = Date.now();
-      gameRoom.turnIndex = 0;
+      gameRoom.turnIndex = getNextActiveTurnIndex(gameRoom, -1);
       lastRenderedSig = "";
       await saveRoomState(gameRoom).catch(() => {});
       syncScreens(gameRoom);
@@ -1007,6 +1085,7 @@
         id: `guest_${gameRoom.players.length + 1}`,
         name: `اللاعب ${gameRoom.players.length + 1}`,
         score: 0,
+        activeInGame: true,
         hand: drawHand(HAND_SIZE)
       });
       lastRenderedSig = "";
@@ -1034,6 +1113,7 @@
       gameRoom.lastSummary = "";
       gameRoom.players.forEach((p) => {
         p.score = 0;
+        p.activeInGame = true;
         p.hand = drawHand(HAND_SIZE);
       });
       gameRoom.turnIndex = 0;
@@ -1042,7 +1122,7 @@
       gameRoom.phaseStartedAt = Date.now();
       selectedCardIdx = 0;
       lastRenderedSig = "";
-      document.getElementById("feedback").textContent = "تمت إعادة ضبط الجلسة وتوزيع 4 بطاقات عشوائية جديدة.";
+      document.getElementById("feedback").textContent = "تمت إعادة ضبط الجلسة وإعادة جميع اللاعبين وتوزيع 4 بطاقات عشوائية.";
       await saveRoomState(gameRoom).catch(() => {});
       syncScreens(gameRoom);
     });
