@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مسابقة البركات — الغرف (رمز 4 أرقام)</title>
+  <title>مسابقة البركات — الغرف (رمز 4 أرقام + مزامنة)</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -58,6 +58,12 @@
       border-radius: 999px;
       font-size: 0.9rem;
       font-weight: 700;
+    }
+
+    .badge.warn {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fde68a;
     }
 
     .entry-screen {
@@ -266,6 +272,7 @@
         <strong>مسابقة البركات</strong>
         <span id="bank-count" class="badge">جارٍ التحميل...</span>
         <span id="room-badge" class="badge hidden">الغرفة: —</span>
+        <span id="sync-badge" class="badge warn">وضع محلي</span>
       </div>
       <div id="turn-label" class="badge">واجهة الغرف</div>
     </div>
@@ -336,13 +343,18 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    // ضع رابط قاعدة بيانات Firebase Realtime Database هنا لتفعيل اللعب بين جوالين:
+    // مثال: "https://your-project-default-rtdb.firebaseio.com"
+    const FIREBASE_DB_URL = "";
+
     const TURN_TIMEOUT_MS = 30000;
     const AUTO_ADVANCE_DELAY_MS = 1200;
     const STORAGE_PREFIX = "barakat_room4_";
 
     let turnTimerInterval = null;
     let advanceTimeoutId = null;
+    let pollIntervalId = null;
     let lockedForCurrentTurn = false;
 
     const gameRoom = {
@@ -360,6 +372,21 @@
       lastEvent: null
     };
 
+    function isCloudEnabled() {
+      return Boolean(FIREBASE_DB_URL && FIREBASE_DB_URL.startsWith("https://"));
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById("sync-badge");
+      if (isCloudEnabled()) {
+        badge.textContent = "مزامنة سحابية";
+        badge.classList.remove("warn");
+      } else {
+        badge.textContent = "وضع محلي";
+        badge.classList.add("warn");
+      }
+    }
+
     function generateFourDigitCode() {
       return String(Math.floor(1000 + Math.random() * 9000));
     }
@@ -373,7 +400,31 @@
       return STORAGE_PREFIX + code;
     }
 
-    function loadSavedRoom(code) {
+    function serializeRoom(room) {
+      return {
+        code: room.code,
+        requiredPlayers: room.requiredPlayers,
+        status: room.status,
+        roundId: room.roundId,
+        turnSeq: room.turnSeq,
+        turnIndex: room.turnIndex,
+        turnStartedAt: room.turnStartedAt,
+        lastTimeoutKey: room.lastTimeoutKey,
+        qIndex: room.qIndex,
+        players: room.players,
+        lastEvent: room.lastEvent,
+        updatedAt: Date.now()
+      };
+    }
+
+    async function loadRoomRemote(code) {
+      const payload = serializeRoom({ ...gameRoom, code });
+      if (isCloudEnabled()) {
+        const base = FIREBASE_DB_URL.replace(/\/+$/, "");
+        const res = await fetch(`${base}/rooms/${code}.json`, { cache: "no-store" });
+        if (!res.ok) return null;
+        return await res.json();
+      }
       try {
         const raw = localStorage.getItem(roomStorageKey(code));
         return raw ? JSON.parse(raw) : null;
@@ -382,23 +433,68 @@
       }
     }
 
-    function saveRoomState(room) {
+    async function saveRoomState(room) {
       if (!room.code) return;
+      const data = serializeRoom(room);
       try {
-        localStorage.setItem(roomStorageKey(room.code), JSON.stringify({
-          code: room.code,
-          requiredPlayers: room.requiredPlayers,
-          status: room.status,
-          roundId: room.roundId,
-          turnSeq: room.turnSeq,
-          turnIndex: room.turnIndex,
-          turnStartedAt: room.turnStartedAt,
-          lastTimeoutKey: room.lastTimeoutKey,
-          qIndex: room.qIndex,
-          players: room.players,
-          lastEvent: room.lastEvent
-        }));
+        localStorage.setItem(roomStorageKey(room.code), JSON.stringify(data));
       } catch (_) {}
+
+      if (isCloudEnabled()) {
+        const base = FIREBASE_DB_URL.replace(/\/+$/, "");
+        await fetch(`${base}/rooms/${room.code}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data)
+        }).catch(() => {});
+      }
+    }
+
+    function stopPolling() {
+      if (pollIntervalId) {
+        clearInterval(pollIntervalId);
+        pollIntervalId = null;
+      }
+    }
+
+    function startPolling(code) {
+      stopPolling();
+      if (!isCloudEnabled() || !code) return;
+      pollIntervalId = setInterval(async () => {
+        if (!gameRoom.code || gameRoom.code !== code) return;
+        const remote = await loadRoomRemote(code);
+        if (!remote) return;
+
+        const prevTurnSeq = gameRoom.turnSeq;
+        const prevPlayersCount = gameRoom.players.length;
+        const prevStatus = gameRoom.status;
+
+        Object.assign(gameRoom, {
+          requiredPlayers: remote.requiredPlayers ?? gameRoom.requiredPlayers,
+          status: remote.status ?? gameRoom.status,
+          roundId: remote.roundId ?? gameRoom.roundId,
+          turnSeq: remote.turnSeq ?? gameRoom.turnSeq,
+          turnIndex: remote.turnIndex ?? gameRoom.turnIndex,
+          turnStartedAt: remote.turnStartedAt ?? gameRoom.turnStartedAt,
+          lastTimeoutKey: remote.lastTimeoutKey ?? gameRoom.lastTimeoutKey,
+          qIndex: remote.qIndex ?? gameRoom.qIndex,
+          players: Array.isArray(remote.players) ? remote.players : gameRoom.players,
+          lastEvent: remote.lastEvent ?? gameRoom.lastEvent
+        });
+
+        if (
+          prevTurnSeq !== gameRoom.turnSeq ||
+          prevPlayersCount !== gameRoom.players.length ||
+          prevStatus !== gameRoom.status
+        ) {
+          syncScreens(gameRoom);
+          if (gameRoom.status === "playing") {
+            renderQuestion(gameRoom);
+            applyVisualTimerReset();
+            renderTurnTimer(gameRoom);
+          }
+        }
+      }, 1500);
     }
 
     function clearPendingAdvance() {
@@ -436,6 +532,7 @@
       if (!room.code || room.status === "entry") {
         stopTurnTimerLoop();
         clearPendingAdvance();
+        stopPolling();
         entryScreen.classList.remove("hidden");
         lobbyBox.classList.add("hidden");
         playersBar.classList.add("hidden");
@@ -476,6 +573,9 @@
           renderTurnTimer(room);
           startTurnTimerLoop(() => gameRoom, saveRoomState);
           document.getElementById("feedback").textContent = "اكتمل اللاعبون! بدأت الجولة بـ 30 ثانية لكل دور.";
+        } else if (!turnTimerInterval) {
+          renderQuestion(room);
+          startTurnTimerLoop(() => gameRoom, saveRoomState);
         }
         const current = room.players[room.turnIndex];
         turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
@@ -677,7 +777,7 @@
       e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
     });
 
-    document.getElementById("create-room-btn").addEventListener("click", () => {
+    document.getElementById("create-room-btn").addEventListener("click", async () => {
       hideEntryError();
       const name = (document.getElementById("create-name").value || "").trim() || "اللاعب 1";
       const seats = Number(document.getElementById("create-seats").value || 2);
@@ -692,11 +792,12 @@
       gameRoom.turnStartedAt = null;
       gameRoom.lastTimeoutKey = null;
 
-      saveRoomState(gameRoom);
+      await saveRoomState(gameRoom);
       syncScreens(gameRoom);
+      startPolling(code);
     });
 
-    document.getElementById("join-room-btn").addEventListener("click", () => {
+    document.getElementById("join-room-btn").addEventListener("click", async () => {
       hideEntryError();
       const name = (document.getElementById("join-name").value || "").trim() || "لاعب جديد";
       const code = normalizeFourDigitCode(document.getElementById("join-code").value);
@@ -705,13 +806,18 @@
         return;
       }
 
-      const saved = loadSavedRoom(code);
+      const saved = await loadRoomRemote(code);
       if (!saved) {
-        showEntryError("لا توجد غرفة بهذا الرمز في هذا الجهاز. أنشئ غرفة جديدة أولًا.");
+        showEntryError(
+          isCloudEnabled()
+            ? "لم يتم العثور على غرفة بهذا الرمز."
+            : "لا توجد غرفة بهذا الرمز في هذا الجهاز (المزامنة السحابية غير مفعلة بعد)."
+        );
         return;
       }
 
       Object.assign(gameRoom, saved);
+      if (!Array.isArray(gameRoom.players)) gameRoom.players = [];
       if (gameRoom.players.length < gameRoom.requiredPlayers) {
         gameRoom.players.push({
           id: `p${gameRoom.players.length + 1}`,
@@ -719,18 +825,20 @@
           score: 0
         });
       }
-      saveRoomState(gameRoom);
+
+      await saveRoomState(gameRoom);
       syncScreens(gameRoom);
+      startPolling(code);
     });
 
-    document.getElementById("add-guest-btn").addEventListener("click", () => {
+    document.getElementById("add-guest-btn").addEventListener("click", async () => {
       if (gameRoom.players.length >= gameRoom.requiredPlayers) return;
       gameRoom.players.push({
         id: `p${gameRoom.players.length + 1}`,
         name: `اللاعب ${gameRoom.players.length + 1}`,
         score: 0
       });
-      saveRoomState(gameRoom);
+      await saveRoomState(gameRoom);
       syncScreens(gameRoom);
     });
 
@@ -755,7 +863,7 @@
       });
     });
 
-    document.getElementById("reset-btn").addEventListener("click", () => {
+    document.getElementById("reset-btn").addEventListener("click", async () => {
       clearPendingAdvance();
       stopTurnTimerLoop();
       gameRoom.players.forEach((p) => (p.score = 0));
@@ -771,11 +879,12 @@
       renderPlayers(gameRoom);
       applyVisualTimerReset();
       renderTurnTimer(gameRoom);
-      saveRoomState(gameRoom);
+      await saveRoomState(gameRoom);
       document.getElementById("feedback").textContent = "تمت إعادة ضبط الجلسة والعداد إلى 30 ثانية.";
     });
 
     async function initGame() {
+      updateSyncBadge();
       try {
         const res = await fetch("./questions.json", { cache: "no-store" });
         const data = await res.json();
