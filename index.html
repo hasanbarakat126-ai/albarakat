@@ -60,6 +60,31 @@
       font-weight: 700;
     }
 
+    .lobby-box {
+      border: 1px dashed var(--primary);
+      background: #f0fdfa;
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .lobby-controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .lobby-controls input {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      min-width: 200px;
+    }
+
     .players {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -83,7 +108,6 @@
       box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
     }
 
-    /* عداد الدور (30 ثانية) */
     .turn-timer {
       background: #f8fafc;
       border: 1px solid var(--border);
@@ -206,6 +230,8 @@
       color: #fff;
       border-color: var(--primary);
     }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -215,32 +241,44 @@
         <strong>مسابقة البركات</strong>
         <span id="bank-count" class="badge">جارٍ التحميل...</span>
       </div>
-      <div id="turn-label" class="badge">الدور: —</div>
+      <div id="turn-label" class="badge">في انتظار اللاعبين</div>
+    </div>
+
+    <!-- بوابة انتظار اكتمال اللاعبين -->
+    <div id="lobby-box" class="lobby-box">
+      <div id="lobby-status"><strong>بانتظار اكتمال اللاعبين (0 / 2)</strong></div>
+      <div class="lobby-controls">
+        <input id="player-name-input" type="text" placeholder="أدخل اسم اللاعب..." />
+        <button id="join-btn" class="btn primary" type="button">انضمام للغرفة</button>
+      </div>
     </div>
 
     <div id="players-bar" class="players"></div>
 
-    <!-- العداد التنازلي للدور -->
-    <div id="turn-timer-box" class="turn-timer">
-      <div class="turn-timer-header">
-        <span>الوقت المتبقي للدور:</span>
-        <strong id="turn-timer-text">30 ث</strong>
+    <!-- منطقة اللعب (مخفية حتى يكتمل اللاعبون) -->
+    <div id="game-area" class="hidden">
+      <div id="turn-timer-box" class="turn-timer">
+        <div class="turn-timer-header">
+          <span>الوقت المتبقي للدور:</span>
+          <strong id="turn-timer-text">30 ث</strong>
+        </div>
+        <div class="turn-timer-track">
+          <div id="turn-timer-bar" class="turn-timer-bar"></div>
+        </div>
       </div>
-      <div class="turn-timer-track">
-        <div id="turn-timer-bar" class="turn-timer-bar"></div>
-      </div>
-    </div>
 
-    <div class="question-box">
-      <div id="q-cat" class="cat">التصنيف</div>
-      <div id="q-text" class="q-text">جارٍ تحميل الأسئلة...</div>
-      <div id="q-opts" class="opts"></div>
+      <div class="question-box">
+        <div id="q-cat" class="cat">التصنيف</div>
+        <div id="q-text" class="q-text">جارٍ تحميل الأسئلة...</div>
+        <div id="q-opts" class="opts"></div>
+      </div>
+
       <div id="feedback" class="feedback">اختر إجابة قبل انتهاء الـ 30 ثانية.</div>
-    </div>
 
-    <div class="controls">
-      <button id="next-btn" class="btn primary" type="button">السؤال التالي</button>
-      <button id="reset-btn" class="btn" type="button">إعادة ضبط الجلسة</button>
+      <div class="controls">
+        <button id="next-btn" class="btn primary" type="button">السؤال التالي</button>
+        <button id="reset-btn" class="btn" type="button">إعادة ضبط الجلسة</button>
+      </div>
     </div>
   </div>
 
@@ -253,18 +291,16 @@
     let lockedForCurrentTurn = false;
 
     const gameRoom = {
-      status: "playing",
+      requiredPlayers: 2, // لا تبدأ اللعبة قبل اكتمال هذا العدد
+      status: "waiting",   // waiting | playing
       roundId: 1,
       turnSeq: 1,
       turnIndex: 0,
-      turnStartedAt: Date.now(),
+      turnStartedAt: null,
       lastTimeoutKey: null,
       questions: [],
       qIndex: 0,
-      players: [
-        { id: "p1", name: "اللاعب 1", score: 0 },
-        { id: "p2", name: "اللاعب 2", score: 0 }
-      ],
+      players: [],
       lastEvent: null
     };
 
@@ -275,9 +311,18 @@
       }
     }
 
+    function stopTurnTimerLoop() {
+      if (turnTimerInterval) {
+        clearInterval(turnTimerInterval);
+        turnTimerInterval = null;
+      }
+    }
+
     function saveRoomState(room) {
       try {
         localStorage.setItem("barakat_room_state", JSON.stringify({
+          requiredPlayers: room.requiredPlayers,
+          status: room.status,
           roundId: room.roundId,
           turnSeq: room.turnSeq,
           turnIndex: room.turnIndex,
@@ -288,15 +333,51 @@
       } catch (_) {}
     }
 
+    function syncLobbyAndGameVisibility(room) {
+      const lobbyBox = document.getElementById("lobby-box");
+      const gameArea = document.getElementById("game-area");
+      const lobbyStatus = document.getElementById("lobby-status");
+      const turnLabel = document.getElementById("turn-label");
+
+      const count = room.players.length;
+      const needed = room.requiredPlayers;
+
+      if (count < needed) {
+        room.status = "waiting";
+        stopTurnTimerLoop();
+        clearPendingAdvance();
+        lobbyBox.classList.remove("hidden");
+        gameArea.classList.add("hidden");
+        lobbyStatus.innerHTML = `<strong>بانتظار اكتمال اللاعبين (${count} / ${needed})</strong> — لن تبدأ الأسئلة أو العداد قبل اكتمال العدد.`;
+        turnLabel.textContent = `انتظار (${count}/${needed})`;
+      } else {
+        lobbyBox.classList.add("hidden");
+        gameArea.classList.remove("hidden");
+        if (room.status !== "playing") {
+          room.status = "playing";
+          room.turnIndex = 0;
+          room.turnSeq = (room.turnSeq || 0) + 1;
+          room.turnStartedAt = Date.now();
+          room.lastTimeoutKey = null;
+          renderQuestion(room);
+          applyVisualTimerReset();
+          renderTurnTimer(room);
+          startTurnTimerLoop(() => gameRoom, saveRoomState);
+          document.getElementById("feedback").textContent = "اكتمل اللاعبون! بدأت الجولة بـ 30 ثانية لكل دور.";
+        }
+        const current = room.players[room.turnIndex];
+        turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
+      }
+    }
+
     function renderPlayers(room) {
       const bar = document.getElementById("players-bar");
-      const turnLabel = document.getElementById("turn-label");
-      const current = room.players[room.turnIndex];
-      if (current) {
-        turnLabel.textContent = `الدور: ${current.name}`;
+      if (!room.players.length) {
+        bar.innerHTML = "";
+        return;
       }
       bar.innerHTML = room.players.map((p, idx) => `
-        <div class="player-card ${idx === room.turnIndex ? "active" : ""}">
+        <div class="player-card ${room.status === "playing" && idx === room.turnIndex ? "active" : ""}">
           <span>${p.name}</span>
           <strong>${p.score} نقطة</strong>
         </div>
@@ -359,6 +440,7 @@
 
       renderQuestion(room);
       renderPlayers(room);
+      syncLobbyAndGameVisibility(room);
       applyVisualTimerReset();
       renderTurnTimer(room);
 
@@ -372,7 +454,6 @@
     function submitAnswer(room, chosenIdx, correctIdx, note) {
       if (lockedForCurrentTurn || room.status !== "playing") return;
 
-      // التحقق من أن الإجابة وقعت ضمن المهلة المحددة (30 ثانية)
       const elapsed = Date.now() - room.turnStartedAt;
       if (elapsed >= TURN_TIMEOUT_MS) {
         checkTurnTimeout(room, saveRoomState);
@@ -413,7 +494,6 @@
       renderPlayers(room);
       saveRoomState(room);
 
-      // انتقال تلقائي مباشر إلى المرحلة التالية مع 30 ثانية كاملة للدور القادم
       advanceTimeoutId = setTimeout(() => {
         advanceToNextStage(room, {
           fromTimeout: false,
@@ -448,6 +528,7 @@
 
     function checkTurnTimeout(room, onSync) {
       if (!room || room.status !== "playing" || !room.turnStartedAt) return;
+      if (room.players.length < room.requiredPlayers) return;
       if (lockedForCurrentTurn || advanceTimeoutId) return;
 
       const elapsed = Date.now() - room.turnStartedAt;
@@ -476,6 +557,7 @@
 
       renderQuestion(room);
       renderPlayers(room);
+      syncLobbyAndGameVisibility(room);
       applyVisualTimerReset();
       document.getElementById("feedback").textContent = room.lastEvent.message;
 
@@ -485,11 +567,11 @@
     }
 
     function startTurnTimerLoop(getRoom, onSync) {
-      if (turnTimerInterval) clearInterval(turnTimerInterval);
+      stopTurnTimerLoop();
 
       turnTimerInterval = setInterval(() => {
         const room = getRoom();
-        if (!room || lockedForCurrentTurn || advanceTimeoutId) return;
+        if (!room || room.status !== "playing" || lockedForCurrentTurn || advanceTimeoutId) return;
 
         renderTurnTimer(room);
         checkTurnTimeout(room, (updatedRoom) => {
@@ -510,18 +592,27 @@
         document.getElementById("bank-count").textContent = `${items.length} سؤالًا`;
       } catch (err) {
         document.getElementById("bank-count").textContent = "تعذر تحميل questions.json";
-        document.getElementById("q-text").textContent = "تأكد من وجود questions.json في نفس المجلد.";
-        return;
       }
 
-      clearPendingAdvance();
-      gameRoom.turnStartedAt = Date.now();
       renderPlayers(gameRoom);
-      renderQuestion(gameRoom);
-      applyVisualTimerReset();
-      renderTurnTimer(gameRoom);
-      startTurnTimerLoop(() => gameRoom, saveRoomState);
+      syncLobbyAndGameVisibility(gameRoom);
     }
+
+    document.getElementById("join-btn").addEventListener("click", () => {
+      if (gameRoom.players.length >= gameRoom.requiredPlayers) return;
+      const input = document.getElementById("player-name-input");
+      const rawName = (input.value || "").trim();
+      const name = rawName || `اللاعب ${gameRoom.players.length + 1}`;
+      gameRoom.players.push({
+        id: `p${gameRoom.players.length + 1}`,
+        name,
+        score: 0
+      });
+      input.value = "";
+      renderPlayers(gameRoom);
+      syncLobbyAndGameVisibility(gameRoom);
+      saveRoomState(gameRoom);
+    });
 
     document.getElementById("next-btn").addEventListener("click", () => {
       advanceToNextStage(gameRoom, {
@@ -532,20 +623,19 @@
 
     document.getElementById("reset-btn").addEventListener("click", () => {
       clearPendingAdvance();
-      gameRoom.players.forEach((p) => (p.score = 0));
+      stopTurnTimerLoop();
+      gameRoom.players = [];
+      gameRoom.status = "waiting";
       gameRoom.turnIndex = 0;
       gameRoom.qIndex = 0;
       gameRoom.roundId += 1;
       gameRoom.turnSeq += 1;
-      gameRoom.turnStartedAt = Date.now();
+      gameRoom.turnStartedAt = null;
       gameRoom.lastTimeoutKey = null;
       lockedForCurrentTurn = false;
       renderPlayers(gameRoom);
-      renderQuestion(gameRoom);
-      applyVisualTimerReset();
-      renderTurnTimer(gameRoom);
+      syncLobbyAndGameVisibility(gameRoom);
       saveRoomState(gameRoom);
-      document.getElementById("feedback").textContent = "تمت إعادة ضبط الجلسة والعداد إلى 30 ثانية.";
     });
 
     initGame();
