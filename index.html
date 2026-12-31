@@ -296,12 +296,15 @@
         <span id="room-badge" class="badge hidden">الغرفة: —</span>
         <span id="sync-badge" class="badge warn">وضع محلي</span>
       </div>
-      <div id="turn-label" class="badge">واجهة الغرف</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span id="idle-badge" class="badge hidden">خمول: 60 ث</span>
+        <div id="turn-label" class="badge">واجهة الغرف</div>
+      </div>
     </div>
 
     <div id="entry-screen" class="entry-screen">
       <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
-      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — كل لاعب يملك 4 بطاقات أسئلة عشوائية ويوجه إحداها للاعب آخر (حتى 6 لاعبين).</div>
+      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — كل لاعب يملك 4 بطاقات أسئلة عشوائية ويوجه إحداها للاعب آخر (حتى 6 لاعبين، انتقال تلقائي بعد 60 ثانية خمول).</div>
 
       <div class="entry-grid">
         <div class="entry-card">
@@ -362,7 +365,6 @@
       <div id="feedback" class="feedback">اختر بطاقة من بطاقاتك الأربع ووجّهها إلى اللاعب الثاني.</div>
 
       <div class="controls">
-        <button id="next-turn-btn" class="btn primary" type="button">الدور التالي (يدوي)</button>
         <button id="reset-btn" class="btn" type="button">إعادة ضبط الجلسة</button>
         <button id="exit-game-btn" class="btn" type="button">مغادرة الغرفة</button>
       </div>
@@ -373,6 +375,7 @@
     const FIREBASE_DB_URL = "https://barakat-quiz-default-rtdb.asia-southeast1.firebasedatabase.app";
     const MAX_PLAYERS = 6;
     const HAND_SIZE = 4;
+    const IDLE_TIMEOUT_MS = 60000;
     const RECENT_COOLDOWN_RATIO = 0.4;
     const RECENT_COOLDOWN_CAP = 100;
     const STORAGE_PREFIX = "barakat_cards4_";
@@ -384,19 +387,23 @@
     })();
 
     let pollIntervalId = null;
+    let idleIntervalId = null;
     let selectedCardIdx = 0;
     let lastRenderedSig = "";
+    let idleActionInFlight = false;
 
     const gameRoom = {
       code: null,
       requiredPlayers: 6,
       status: "entry",
-      phase: "choose", // "choose" | "answer" | "answered"
+      phase: "choose", // "choose" | "answer"
+      phaseStartedAt: null,
       turnIndex: 0,
       targetIndex: 1,
       activeCard: null, // { ownerId, targetId, qIndex, answered, chosenIdx, isCorrect }
       questions: [],
       recentHistory: [],
+      lastSummary: "",
       players: [] // { id, name, score, hand: [qIndex, ...] }
     };
 
@@ -504,10 +511,12 @@
         requiredPlayers: Math.min(MAX_PLAYERS, Math.max(2, Number(room.requiredPlayers) || 6)),
         status: room.status,
         phase: room.phase,
+        phaseStartedAt: room.phaseStartedAt || Date.now(),
         turnIndex: room.turnIndex,
         targetIndex: room.targetIndex,
         activeCard: room.activeCard,
         recentHistory: Array.isArray(room.recentHistory) ? room.recentHistory : [],
+        lastSummary: room.lastSummary || "",
         players: room.players,
         updatedAt: Date.now()
       };
@@ -558,6 +567,81 @@
       }
     }
 
+    function stopIdleWatcher() {
+      if (idleIntervalId) {
+        clearInterval(idleIntervalId);
+        idleIntervalId = null;
+      }
+    }
+
+    function renderIdleBadge() {
+      const badge = document.getElementById("idle-badge");
+      if (!badge || gameRoom.status !== "playing" || !gameRoom.phaseStartedAt) {
+        if (badge) badge.classList.add("hidden");
+        return;
+      }
+      badge.classList.remove("hidden");
+      const elapsed = Date.now() - gameRoom.phaseStartedAt;
+      const remainingSec = Math.max(0, Math.ceil((IDLE_TIMEOUT_MS - elapsed) / 1000));
+      badge.textContent = `خمول: ${remainingSec} ث`;
+      if (remainingSec <= 10) {
+        badge.classList.add("warn");
+      } else {
+        badge.classList.remove("warn");
+      }
+    }
+
+    async function handleIdleTimeout(room) {
+      if (idleActionInFlight || room.status !== "playing" || !room.players.length) return;
+      idleActionInFlight = true;
+      try {
+        const currentPlayer = room.players[room.turnIndex % room.players.length];
+        if (room.phase === "answer" && room.activeCard) {
+          const owner = room.players.find((p) => p.id === room.activeCard.ownerId);
+          const target = room.players.find((p) => p.id === room.activeCard.targetId);
+          if (owner && Array.isArray(owner.hand)) {
+            const pos = owner.hand.indexOf(room.activeCard.qIndex);
+            const replacement = drawUniqueQuestionIndex(owner.hand);
+            if (pos >= 0) owner.hand.splice(pos, 1, replacement);
+          }
+          room.lastSummary = `انتهت مهلة الدقيقة لخمول ${target ? target.name : "اللاعب"} وتم تجاوز السؤال`;
+        } else {
+          if (currentPlayer && Array.isArray(currentPlayer.hand) && currentPlayer.hand.length) {
+            const replacement = drawUniqueQuestionIndex(currentPlayer.hand);
+            currentPlayer.hand.splice(selectedCardIdx % currentPlayer.hand.length, 1, replacement);
+          }
+          room.lastSummary = `انتهت مهلة الدقيقة لخمول ${currentPlayer ? currentPlayer.name : "اللاعب"} وتم تغيير السؤال`;
+        }
+
+        room.turnIndex = (room.turnIndex + 1) % room.players.length;
+        room.activeCard = null;
+        room.phase = "choose";
+        room.phaseStartedAt = Date.now();
+        selectedCardIdx = 0;
+
+        lastRenderedSig = "";
+        await saveRoomState(room).catch(() => {});
+        syncScreens(room);
+      } finally {
+        idleActionInFlight = false;
+      }
+    }
+
+    function startIdleWatcher() {
+      stopIdleWatcher();
+      idleIntervalId = setInterval(() => {
+        if (gameRoom.status !== "playing" || !gameRoom.phaseStartedAt) {
+          renderIdleBadge();
+          return;
+        }
+        renderIdleBadge();
+        const elapsed = Date.now() - gameRoom.phaseStartedAt;
+        if (elapsed >= IDLE_TIMEOUT_MS) {
+          handleIdleTimeout(gameRoom);
+        }
+      }, 500);
+    }
+
     function startPolling(code) {
       stopPolling();
       if (!isCloudEnabled() || !code) return;
@@ -572,6 +656,7 @@
             phase: remote.phase,
             turnIndex: remote.turnIndex,
             activeCard: remote.activeCard,
+            lastSummary: remote.lastSummary || "",
             playersLen: (remote.players || []).length,
             scores: (remote.players || []).map((p) => p.score)
           });
@@ -580,10 +665,12 @@
             requiredPlayers: Math.min(MAX_PLAYERS, remote.requiredPlayers ?? gameRoom.requiredPlayers),
             status: remote.status ?? gameRoom.status,
             phase: remote.phase ?? gameRoom.phase,
+            phaseStartedAt: remote.phaseStartedAt ?? gameRoom.phaseStartedAt,
             turnIndex: remote.turnIndex ?? gameRoom.turnIndex,
             targetIndex: remote.targetIndex ?? gameRoom.targetIndex,
             activeCard: remote.activeCard ?? null,
             recentHistory: Array.isArray(remote.recentHistory) ? remote.recentHistory : gameRoom.recentHistory,
+            lastSummary: remote.lastSummary ?? gameRoom.lastSummary,
             players: Array.isArray(remote.players) ? remote.players : gameRoom.players
           });
 
@@ -591,6 +678,7 @@
             lastRenderedSig = sig;
             syncScreens(gameRoom);
           }
+          renderIdleBadge();
         } catch (_) {}
       }, 1500);
     }
@@ -615,11 +703,13 @@
 
       if (!room.code || room.status === "entry") {
         stopPolling();
+        stopIdleWatcher();
         entryScreen.classList.remove("hidden");
         lobbyBox.classList.add("hidden");
         playersBar.classList.add("hidden");
         gameArea.classList.add("hidden");
         roomBadge.classList.add("hidden");
+        document.getElementById("idle-badge").classList.add("hidden");
         turnLabel.textContent = "واجهة الغرف";
         return;
       }
@@ -633,6 +723,8 @@
       const needed = Math.min(MAX_PLAYERS, room.requiredPlayers);
 
       if (room.status !== "playing" && count < needed) {
+        stopIdleWatcher();
+        document.getElementById("idle-badge").classList.add("hidden");
         lobbyBox.classList.remove("hidden");
         gameArea.classList.add("hidden");
         document.getElementById("lobby-status").innerHTML =
@@ -640,9 +732,12 @@
         turnLabel.textContent = `انتظار (${count}/${needed})`;
       } else {
         room.status = "playing";
+        if (!room.phaseStartedAt) room.phaseStartedAt = Date.now();
         ensurePlayersHands();
         lobbyBox.classList.add("hidden");
         gameArea.classList.remove("hidden");
+        startIdleWatcher();
+        renderIdleBadge();
 
         const current = room.players[room.turnIndex % Math.max(1, room.players.length)];
         const target = room.activeCard
@@ -650,10 +745,14 @@
           : null;
 
         if (room.phase === "choose") {
-          turnLabel.textContent = `اختيار: ${current ? current.name : "—"}`;
+          turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
           document.getElementById("hand-box").classList.remove("hidden");
           document.getElementById("question-box").classList.add("hidden");
           renderHand(room);
+          if (room.lastSummary) {
+            document.getElementById("feedback").textContent =
+              `${room.lastSummary} — انتقل الدور إلى ${current ? current.name : "اللاعب التالي"}.`;
+          }
         } else {
           turnLabel.textContent = `الإجابة على: ${target ? target.name : "—"}`;
           document.getElementById("hand-box").classList.add("hidden");
@@ -745,21 +844,13 @@
         btn.className = "opt-btn";
         btn.textContent = optText;
         btn.disabled = !canAnswer;
-
-        if (active.answered) {
-          if (idx === ansIdx) btn.classList.add("correct");
-          if (idx === active.chosenIdx && active.chosenIdx !== ansIdx) btn.classList.add("wrong");
-        }
-
         btn.addEventListener("click", () => submitTargetedAnswer(room, idx, ansIdx, item.note || ""));
         optsBox.appendChild(btn);
       });
 
-      if (!active.answered) {
-        document.getElementById("feedback").textContent = canAnswer
-          ? "دورك للإجابة عن السؤال الموجّه إليك."
-          : `بانتظار إجابة ${targetPlayer ? targetPlayer.name : "اللاعب المستهدف"}...`;
-      }
+      document.getElementById("feedback").textContent = canAnswer
+        ? "دورك للإجابة عن السؤال الموجّه إليك (مهلة الخمول 60 ثانية)."
+        : `بانتظار إجابة ${targetPlayer ? targetPlayer.name : "اللاعب المستهدف"}...`;
     }
 
     async function submitTargetedAnswer(room, chosenIdx, correctIdx, note) {
@@ -785,11 +876,17 @@
         if (cardPos >= 0) owner.hand.splice(cardPos, 1, replacement);
       }
 
-      room.phase = "answered";
-      document.getElementById("feedback").textContent = isCorrect
-        ? `إجابة صحيحة (+1 نقطة لـ ${targetPlayer.name}). اضغط «الدور التالي (يدوي)» للانتقال. ${note}`
-        : `إجابة غير صحيحة. اضغط «الدور التالي (يدوي)» للانتقال. ${note}`;
+      room.lastSummary = isCorrect
+        ? `إجابة صحيحة (+1 نقطة لـ ${targetPlayer.name})${note ? " — " + note : ""}`
+        : `إجابة غير صحيحة من ${targetPlayer.name}${note ? " — " + note : ""}`;
 
+      room.turnIndex = (room.turnIndex + 1) % Math.max(1, room.players.length);
+      room.activeCard = null;
+      room.phase = "choose";
+      room.phaseStartedAt = Date.now();
+      selectedCardIdx = 0;
+
+      lastRenderedSig = "";
       await saveRoomState(room).catch(() => {});
       syncScreens(room);
     }
@@ -808,9 +905,11 @@
       gameRoom.requiredPlayers = seats;
       gameRoom.status = "waiting";
       gameRoom.phase = "choose";
+      gameRoom.phaseStartedAt = Date.now();
       gameRoom.turnIndex = 0;
       gameRoom.activeCard = null;
       gameRoom.recentHistory = [];
+      gameRoom.lastSummary = "";
       gameRoom.players = [{ id: clientId, name, score: 0, hand: drawHand(HAND_SIZE) }];
 
       try {
@@ -851,6 +950,7 @@
 
         if (gameRoom.players.length >= gameRoom.requiredPlayers) {
           gameRoom.status = "playing";
+          if (!gameRoom.phaseStartedAt) gameRoom.phaseStartedAt = Date.now();
         }
 
         await saveRoomState(gameRoom);
@@ -881,17 +981,9 @@
         isCorrect: null
       };
       gameRoom.phase = "answer";
+      gameRoom.phaseStartedAt = Date.now();
 
-      await saveRoomState(gameRoom).catch(() => {});
-      syncScreens(gameRoom);
-    });
-
-    document.getElementById("next-turn-btn").addEventListener("click", async () => {
-      gameRoom.turnIndex = (gameRoom.turnIndex + 1) % Math.max(1, gameRoom.players.length);
-      gameRoom.activeCard = null;
-      gameRoom.phase = "choose";
-      selectedCardIdx = 0;
-      document.getElementById("feedback").textContent = "بدأ الدور الجديد. اختر بطاقة ووجّهها إلى اللاعب الثاني.";
+      lastRenderedSig = "";
       await saveRoomState(gameRoom).catch(() => {});
       syncScreens(gameRoom);
     });
@@ -901,7 +993,9 @@
       ensurePlayersHands();
       gameRoom.status = "playing";
       gameRoom.phase = "choose";
+      gameRoom.phaseStartedAt = Date.now();
       gameRoom.turnIndex = 0;
+      lastRenderedSig = "";
       await saveRoomState(gameRoom).catch(() => {});
       syncScreens(gameRoom);
     });
@@ -915,6 +1009,7 @@
         score: 0,
         hand: drawHand(HAND_SIZE)
       });
+      lastRenderedSig = "";
       await saveRoomState(gameRoom).catch(() => {});
       syncScreens(gameRoom);
     });
@@ -923,8 +1018,10 @@
       gameRoom.code = null;
       gameRoom.status = "entry";
       gameRoom.phase = "choose";
+      gameRoom.phaseStartedAt = null;
       gameRoom.activeCard = null;
       gameRoom.players = [];
+      gameRoom.lastSummary = "";
       lastRenderedSig = "";
       syncScreens(gameRoom);
     }
@@ -934,6 +1031,7 @@
 
     document.getElementById("reset-btn").addEventListener("click", async () => {
       gameRoom.recentHistory = [];
+      gameRoom.lastSummary = "";
       gameRoom.players.forEach((p) => {
         p.score = 0;
         p.hand = drawHand(HAND_SIZE);
@@ -941,7 +1039,9 @@
       gameRoom.turnIndex = 0;
       gameRoom.activeCard = null;
       gameRoom.phase = "choose";
+      gameRoom.phaseStartedAt = Date.now();
       selectedCardIdx = 0;
+      lastRenderedSig = "";
       document.getElementById("feedback").textContent = "تمت إعادة ضبط الجلسة وتوزيع 4 بطاقات عشوائية جديدة.";
       await saveRoomState(gameRoom).catch(() => {});
       syncScreens(gameRoom);
