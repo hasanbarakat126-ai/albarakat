@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مسابقة البركات — النسخة التفاعلية</title>
+  <title>مسابقة البركات — الغرف والرموز</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -60,29 +60,47 @@
       font-weight: 700;
     }
 
-    .lobby-box {
-      border: 1px dashed var(--primary);
-      background: #f0fdfa;
+    .entry-screen {
+      border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 18px;
+      padding: 20px;
+      background: #f8fafc;
       margin-bottom: 16px;
-      text-align: center;
     }
 
-    .lobby-controls {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
+    .entry-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
       margin-top: 12px;
     }
 
-    .lobby-controls input {
+    .entry-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .entry-card input,
+    .entry-card select {
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
       font-size: 1rem;
-      min-width: 200px;
+      width: 100%;
+    }
+
+    .lobby-box {
+      border: 1px dashed var(--primary);
+      background: #f0fdfa;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+      text-align: center;
     }
 
     .players {
@@ -240,22 +258,50 @@
       <div>
         <strong>مسابقة البركات</strong>
         <span id="bank-count" class="badge">جارٍ التحميل...</span>
+        <span id="room-badge" class="badge hidden">الغرفة: —</span>
       </div>
-      <div id="turn-label" class="badge">في انتظار اللاعبين</div>
+      <div id="turn-label" class="badge">واجهة الدخول</div>
+    </div>
+
+    <!-- شاشة الدخول الأصلية: إنشاء غرفة أو دخول برمز -->
+    <div id="entry-screen" class="entry-screen">
+      <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
+      <div style="color:var(--muted);font-size:0.95rem;">أنشئ غرفة جديدة وشارك رمزها، أو أدخل رمز غرفة موجودة.</div>
+
+      <div class="entry-grid">
+        <div class="entry-card">
+          <strong>إنشاء غرفة جديدة</strong>
+          <input id="create-name" type="text" placeholder="اسمك (مثال: أبو الحسن)" />
+          <select id="create-seats">
+            <option value="2" selected>غرفة لاعبين (2)</option>
+            <option value="3">غرفة 3 لاعبين</option>
+            <option value="4">غرفة 4 لاعبين</option>
+          </select>
+          <button id="create-room-btn" class="btn primary" type="button">إنشاء غرفة</button>
+        </div>
+
+        <div class="entry-card">
+          <strong>دخول غرفة برمز</strong>
+          <input id="join-name" type="text" placeholder="اسمك" />
+          <input id="join-code" type="text" placeholder="رمز الغرفة (مثال: BRK42)" maxlength="10" />
+          <button id="join-room-btn" class="btn" type="button">دخول الغرفة</button>
+        </div>
+      </div>
+      <div id="entry-error" class="feedback hidden" style="border-right-color:var(--danger);"></div>
     </div>
 
     <!-- بوابة انتظار اكتمال اللاعبين -->
-    <div id="lobby-box" class="lobby-box">
-      <div id="lobby-status"><strong>بانتظار اكتمال اللاعبين (0 / 2)</strong></div>
-      <div class="lobby-controls">
-        <input id="player-name-input" type="text" placeholder="أدخل اسم اللاعب..." />
-        <button id="join-btn" class="btn primary" type="button">انضمام للغرفة</button>
+    <div id="lobby-box" class="lobby-box hidden">
+      <div id="lobby-status"></div>
+      <div class="controls" style="justify-content:center;">
+        <button id="add-guest-btn" class="btn" type="button">إضافة لاعب ثاني (محلي/تجريبي)</button>
+        <button id="leave-room-btn" class="btn" type="button">العودة لشاشة الغرف</button>
       </div>
     </div>
 
-    <div id="players-bar" class="players"></div>
+    <div id="players-bar" class="players hidden"></div>
 
-    <!-- منطقة اللعب (مخفية حتى يكتمل اللاعبون) -->
+    <!-- منطقة اللعب (لا تظهر إلا بعد اكتمال اللاعبين) -->
     <div id="game-area" class="hidden">
       <div id="turn-timer-box" class="turn-timer">
         <div class="turn-timer-header">
@@ -278,6 +324,7 @@
       <div class="controls">
         <button id="next-btn" class="btn primary" type="button">السؤال التالي</button>
         <button id="reset-btn" class="btn" type="button">إعادة ضبط الجلسة</button>
+        <button id="exit-game-btn" class="btn" type="button">مغادرة الغرفة</button>
       </div>
     </div>
   </div>
@@ -285,14 +332,16 @@
   <script>
     const TURN_TIMEOUT_MS = 30000;
     const AUTO_ADVANCE_DELAY_MS = 1200;
+    const STORAGE_PREFIX = "barakat_room_v1_";
 
     let turnTimerInterval = null;
     let advanceTimeoutId = null;
     let lockedForCurrentTurn = false;
 
     const gameRoom = {
-      requiredPlayers: 2, // لا تبدأ اللعبة قبل اكتمال هذا العدد
-      status: "waiting",   // waiting | playing
+      code: null,
+      requiredPlayers: 2,
+      status: "entry", // entry | waiting | playing
       roundId: 1,
       turnSeq: 1,
       turnIndex: 0,
@@ -303,6 +352,47 @@
       players: [],
       lastEvent: null
     };
+
+    function generateCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "BRK";
+      for (let i = 0; i < 3; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function roomStorageKey(code) {
+      return STORAGE_PREFIX + String(code || "").trim().toUpperCase();
+    }
+
+    function loadSavedRoom(code) {
+      try {
+        const raw = localStorage.getItem(roomStorageKey(code));
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function saveRoomState(room) {
+      if (!room.code) return;
+      try {
+        localStorage.setItem(roomStorageKey(room.code), JSON.stringify({
+          code: room.code,
+          requiredPlayers: room.requiredPlayers,
+          status: room.status,
+          roundId: room.roundId,
+          turnSeq: room.turnSeq,
+          turnIndex: room.turnIndex,
+          turnStartedAt: room.turnStartedAt,
+          lastTimeoutKey: room.lastTimeoutKey,
+          qIndex: room.qIndex,
+          players: room.players,
+          lastEvent: room.lastEvent
+        }));
+      } catch (_) {}
+    }
 
     function clearPendingAdvance() {
       if (advanceTimeoutId) {
@@ -318,26 +408,40 @@
       }
     }
 
-    function saveRoomState(room) {
-      try {
-        localStorage.setItem("barakat_room_state", JSON.stringify({
-          requiredPlayers: room.requiredPlayers,
-          status: room.status,
-          roundId: room.roundId,
-          turnSeq: room.turnSeq,
-          turnIndex: room.turnIndex,
-          turnStartedAt: room.turnStartedAt,
-          players: room.players,
-          lastEvent: room.lastEvent
-        }));
-      } catch (_) {}
+    function showEntryError(msg) {
+      const el = document.getElementById("entry-error");
+      el.textContent = msg;
+      el.classList.remove("hidden");
     }
 
-    function syncLobbyAndGameVisibility(room) {
+    function hideEntryError() {
+      document.getElementById("entry-error").classList.add("hidden");
+    }
+
+    function syncScreens(room) {
+      const entryScreen = document.getElementById("entry-screen");
       const lobbyBox = document.getElementById("lobby-box");
+      const playersBar = document.getElementById("players-bar");
       const gameArea = document.getElementById("game-area");
-      const lobbyStatus = document.getElementById("lobby-status");
+      const roomBadge = document.getElementById("room-badge");
       const turnLabel = document.getElementById("turn-label");
+
+      if (!room.code || room.status === "entry") {
+        stopTurnTimerLoop();
+        clearPendingAdvance();
+        entryScreen.classList.remove("hidden");
+        lobbyBox.classList.add("hidden");
+        playersBar.classList.add("hidden");
+        gameArea.classList.add("hidden");
+        roomBadge.classList.add("hidden");
+        turnLabel.textContent = "واجهة الدخول";
+        return;
+      }
+
+      entryScreen.classList.add("hidden");
+      playersBar.classList.remove("hidden");
+      roomBadge.classList.remove("hidden");
+      roomBadge.textContent = `الغرفة: ${room.code}`;
 
       const count = room.players.length;
       const needed = room.requiredPlayers;
@@ -348,7 +452,8 @@
         clearPendingAdvance();
         lobbyBox.classList.remove("hidden");
         gameArea.classList.add("hidden");
-        lobbyStatus.innerHTML = `<strong>بانتظار اكتمال اللاعبين (${count} / ${needed})</strong> — لن تبدأ الأسئلة أو العداد قبل اكتمال العدد.`;
+        document.getElementById("lobby-status").innerHTML =
+          `<strong>بانتظار اكتمال اللاعبين (${count} / ${needed})</strong><br/>شارك رمز الغرفة <code>${room.code}</code> لبدء الجولة.`;
         turnLabel.textContent = `انتظار (${count}/${needed})`;
       } else {
         lobbyBox.classList.add("hidden");
@@ -368,14 +473,12 @@
         const current = room.players[room.turnIndex];
         turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
       }
+
+      renderPlayers(room);
     }
 
     function renderPlayers(room) {
       const bar = document.getElementById("players-bar");
-      if (!room.players.length) {
-        bar.innerHTML = "";
-        return;
-      }
       bar.innerHTML = room.players.map((p, idx) => `
         <div class="player-card ${room.status === "playing" && idx === room.turnIndex ? "active" : ""}">
           <span>${p.name}</span>
@@ -396,7 +499,7 @@
       document.getElementById("q-text").textContent = item.q || item.question || "";
 
       const optsBox = document.getElementById("q-opts");
-      optsBox.innerHTML = "";
+      optsBox.replaceChildren();
       lockedForCurrentTurn = false;
 
       opts.forEach((optText, idx) => {
@@ -440,14 +543,13 @@
 
       renderQuestion(room);
       renderPlayers(room);
-      syncLobbyAndGameVisibility(room);
+      syncScreens(room);
       applyVisualTimerReset();
       renderTurnTimer(room);
 
       if (statusMessage) {
         document.getElementById("feedback").textContent = statusMessage;
       }
-
       saveRoomState(room);
     }
 
@@ -474,21 +576,9 @@
       const feedback = document.getElementById("feedback");
       if (chosenIdx === correctIdx) {
         currentPlayer.score = (currentPlayer.score || 0) + 1;
-        room.lastEvent = {
-          type: "correct",
-          playerName: currentPlayer.name,
-          delta: 1,
-          message: `إجابة صحيحة لـ ${currentPlayer.name} (+1).`
-        };
-        feedback.textContent = `أحسنت يا ${currentPlayer.name}! جاري الانتقال للمرحلة التالية بـ 30 ث... ${note}`;
+        feedback.textContent = `أحسنت يا ${currentPlayer.name}! جاري الانتقال للدور التالي بـ 30 ث... ${note}`;
       } else {
-        room.lastEvent = {
-          type: "wrong",
-          playerName: currentPlayer.name,
-          delta: 0,
-          message: `إجابة غير صحيحة لـ ${currentPlayer.name}.`
-        };
-        feedback.textContent = `إجابة غير صحيحة. جاري الانتقال للمرحلة التالية بـ 30 ث... ${note}`;
+        feedback.textContent = `إجابة غير صحيحة. جاري الانتقال للدور التالي بـ 30 ث... ${note}`;
       }
 
       renderPlayers(room);
@@ -544,7 +634,6 @@
       currentPlayer.score = Math.max(0, (currentPlayer.score || 0) - 1);
       room.lastEvent = {
         type: "timeout",
-        playerId: currentPlayer.id,
         playerName: currentPlayer.name,
         delta: -1,
         message: `انتهى الوقت — خسر ${currentPlayer.name} نقطة وانتقل الدور.`
@@ -557,61 +646,95 @@
 
       renderQuestion(room);
       renderPlayers(room);
-      syncLobbyAndGameVisibility(room);
+      syncScreens(room);
       applyVisualTimerReset();
       document.getElementById("feedback").textContent = room.lastEvent.message;
 
-      if (typeof onSync === "function") {
-        onSync(room);
-      }
+      if (typeof onSync === "function") onSync(room);
     }
 
     function startTurnTimerLoop(getRoom, onSync) {
       stopTurnTimerLoop();
-
       turnTimerInterval = setInterval(() => {
         const room = getRoom();
         if (!room || room.status !== "playing" || lockedForCurrentTurn || advanceTimeoutId) return;
-
         renderTurnTimer(room);
-        checkTurnTimeout(room, (updatedRoom) => {
-          renderTurnTimer(updatedRoom);
-          if (typeof onSync === "function") {
-            onSync(updatedRoom);
-          }
+        checkTurnTimeout(room, (updated) => {
+          renderTurnTimer(updated);
+          if (typeof onSync === "function") onSync(updated);
         });
       }, 250);
     }
 
-    async function initGame() {
-      try {
-        const res = await fetch("./questions.json", { cache: "no-store" });
-        const data = await res.json();
-        const items = Array.isArray(data) ? data : (data.questions || []);
-        gameRoom.questions = items;
-        document.getElementById("bank-count").textContent = `${items.length} سؤالًا`;
-      } catch (err) {
-        document.getElementById("bank-count").textContent = "تعذر تحميل questions.json";
+    document.getElementById("create-room-btn").addEventListener("click", () => {
+      hideEntryError();
+      const name = (document.getElementById("create-name").value || "").trim() || "اللاعب 1";
+      const seats = Number(document.getElementById("create-seats").value || 2);
+      const code = generateCode();
+
+      gameRoom.code = code;
+      gameRoom.requiredPlayers = seats;
+      gameRoom.status = "waiting";
+      gameRoom.players = [{ id: "p1", name, score: 0 }];
+      gameRoom.turnIndex = 0;
+      gameRoom.qIndex = 0;
+      gameRoom.turnStartedAt = null;
+      gameRoom.lastTimeoutKey = null;
+
+      saveRoomState(gameRoom);
+      syncScreens(gameRoom);
+    });
+
+    document.getElementById("join-room-btn").addEventListener("click", () => {
+      hideEntryError();
+      const name = (document.getElementById("join-name").value || "").trim() || "لاعب جديد";
+      const code = (document.getElementById("join-code").value || "").trim().toUpperCase();
+      if (!code) {
+        showEntryError("أدخل رمز الغرفة أولًا.");
+        return;
       }
 
-      renderPlayers(gameRoom);
-      syncLobbyAndGameVisibility(gameRoom);
-    }
+      const saved = loadSavedRoom(code);
+      if (!saved) {
+        showEntryError("لم يتم العثور على غرفة بهذا الرمز في هذا المتصفح. أنشئ غرفة جديدة أو تأكد من الرمز.");
+        return;
+      }
 
-    document.getElementById("join-btn").addEventListener("click", () => {
+      Object.assign(gameRoom, saved);
+      if (gameRoom.players.length < gameRoom.requiredPlayers) {
+        gameRoom.players.push({
+          id: `p${gameRoom.players.length + 1}`,
+          name,
+          score: 0
+        });
+      }
+      saveRoomState(gameRoom);
+      syncScreens(gameRoom);
+    });
+
+    document.getElementById("add-guest-btn").addEventListener("click", () => {
       if (gameRoom.players.length >= gameRoom.requiredPlayers) return;
-      const input = document.getElementById("player-name-input");
-      const rawName = (input.value || "").trim();
-      const name = rawName || `اللاعب ${gameRoom.players.length + 1}`;
       gameRoom.players.push({
         id: `p${gameRoom.players.length + 1}`,
-        name,
+        name: `اللاعب ${gameRoom.players.length + 1}`,
         score: 0
       });
-      input.value = "";
-      renderPlayers(gameRoom);
-      syncLobbyAndGameVisibility(gameRoom);
       saveRoomState(gameRoom);
+      syncScreens(gameRoom);
+    });
+
+    document.getElementById("leave-room-btn").addEventListener("click", () => {
+      gameRoom.code = null;
+      gameRoom.status = "entry";
+      gameRoom.players = [];
+      syncScreens(gameRoom);
+    });
+
+    document.getElementById("exit-game-btn").addEventListener("click", () => {
+      gameRoom.code = null;
+      gameRoom.status = "entry";
+      gameRoom.players = [];
+      syncScreens(gameRoom);
     });
 
     document.getElementById("next-btn").addEventListener("click", () => {
@@ -624,19 +747,35 @@
     document.getElementById("reset-btn").addEventListener("click", () => {
       clearPendingAdvance();
       stopTurnTimerLoop();
-      gameRoom.players = [];
-      gameRoom.status = "waiting";
+      gameRoom.players.forEach((p) => (p.score = 0));
+      gameRoom.status = "playing";
       gameRoom.turnIndex = 0;
       gameRoom.qIndex = 0;
       gameRoom.roundId += 1;
       gameRoom.turnSeq += 1;
-      gameRoom.turnStartedAt = null;
+      gameRoom.turnStartedAt = Date.now();
       gameRoom.lastTimeoutKey = null;
       lockedForCurrentTurn = false;
+      renderQuestion(gameRoom);
       renderPlayers(gameRoom);
-      syncLobbyAndGameVisibility(gameRoom);
+      applyVisualTimerReset();
+      renderTurnTimer(gameRoom);
       saveRoomState(gameRoom);
+      document.getElementById("feedback").textContent = "تمت إعادة ضبط الجلسة والعداد إلى 30 ثانية.";
     });
+
+    async function initGame() {
+      try {
+        const res = await fetch("./questions.json", { cache: "no-store" });
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (data.questions || []);
+        gameRoom.questions = items;
+        document.getElementById("bank-count").textContent = `${items.length} سؤالًا`;
+      } catch (_) {
+        document.getElementById("bank-count").textContent = "تعذر تحميل questions.json";
+      }
+      syncScreens(gameRoom);
+    }
 
     initGame();
   </script>
