@@ -352,9 +352,7 @@
   </div>
 
   <script type="module">
-    // ضع رابط قاعدة بيانات Firebase Realtime Database هنا لتفعيل اللعب بين جوالين:
-    // مثال: "https://your-project-default-rtdb.firebaseio.com"
-    const FIREBASE_DB_URL = "";
+    const FIREBASE_DB_URL = "https://barakat-quiz-default-rtdb.asia-southeast1.firebasedatabase.app";
 
     const TURN_TIMEOUT_MS = 30000;
     const AUTO_ADVANCE_DELAY_MS = 1200;
@@ -368,7 +366,7 @@
     const gameRoom = {
       code: null,
       requiredPlayers: 2,
-      status: "entry", // entry | waiting | playing
+      status: "entry",
       roundId: 1,
       turnSeq: 1,
       turnIndex: 0,
@@ -815,11 +813,7 @@
 
       const saved = await loadRoomRemote(code);
       if (!saved) {
-        showEntryError(
-          isCloudEnabled()
-            ? "لم يتم العثور على غرفة بهذا الرمز."
-            : "لا توجد غرفة بهذا الرمز في هذا الجهاز (المزامنة السحابية غير مفعلة بعد)."
-        );
+        showEntryError("لم يتم العثور على غرفة بهذا الرمز. تحقق من الرمز أو من قواعد القراءة في Firebase.");
         return;
       }
 
