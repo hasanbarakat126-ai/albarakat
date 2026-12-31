@@ -418,7 +418,6 @@
     }
 
     async function loadRoomRemote(code) {
-      const payload = serializeRoom({ ...gameRoom, code });
       if (isCloudEnabled()) {
         const base = FIREBASE_DB_URL.replace(/\/+$/, "");
         const res = await fetch(`${base}/rooms/${code}.json`, { cache: "no-store" });
