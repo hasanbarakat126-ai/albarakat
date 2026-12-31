@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مسابقة البركات — الغرف (رمز 4 أرقام + مزامنة)</title>
+  <title>مسابقة البركات — الغرف (حتى 6 لاعبين + مزامنة)</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -30,7 +30,7 @@
     }
 
     .app {
-      max-width: 820px;
+      max-width: 860px;
       margin: 0 auto;
       background: var(--card);
       border: 1px solid var(--border);
@@ -239,19 +239,20 @@
       <div id="turn-label" class="badge">واجهة الغرف</div>
     </div>
 
-    <!-- واجهة الغرف: إنشاء غرفة أو دخول برمز 4 أرقام -->
     <div id="entry-screen" class="entry-screen">
       <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
-      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة مكوّن من 4 أرقام بسيطة فقط (مثال: 4829).</div>
+      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة مكوّن من 4 أرقام بسيطة فقط (مثال: 4829) — يدعم حتى 6 لاعبين.</div>
 
       <div class="entry-grid">
         <div class="entry-card">
           <strong>إنشاء غرفة جديدة</strong>
           <input id="create-name" type="text" placeholder="اسمك" />
           <select id="create-seats">
-            <option value="2" selected>غرفة لاعبين (2)</option>
+            <option value="2">غرفة لاعبين (2)</option>
             <option value="3">غرفة 3 لاعبين</option>
             <option value="4">غرفة 4 لاعبين</option>
+            <option value="5">غرفة 5 لاعبين</option>
+            <option value="6" selected>غرفة 6 لاعبين (6)</option>
           </select>
           <button id="create-room-btn" class="btn primary" type="button">إنشاء غرفة</button>
         </div>
@@ -266,10 +267,10 @@
       <div id="entry-error" class="feedback hidden" style="border-right-color:var(--danger);"></div>
     </div>
 
-    <!-- بوابة انتظار اكتمال اللاعبين -->
     <div id="lobby-box" class="lobby-box hidden">
       <div id="lobby-status"></div>
       <div class="controls" style="justify-content:center;">
+        <button id="start-now-btn" class="btn primary" type="button">بدء اللعب باللاعبين الحاليين</button>
         <button id="add-guest-btn" class="btn" type="button">إضافة لاعب (تجريبي)</button>
         <button id="leave-room-btn" class="btn" type="button">العودة لواجهة الغرف</button>
       </div>
@@ -277,7 +278,6 @@
 
     <div id="players-bar" class="players hidden"></div>
 
-    <!-- منطقة اللعب (مخفية حتى يكتمل اللاعبون) -->
     <div id="game-area" class="hidden">
       <div class="question-box">
         <div id="q-cat" class="cat">التصنيف</div>
@@ -289,4 +289,445 @@
 
       <div class="controls">
         <button id="next-btn" class="btn primary" type="button">السؤال التالي</button>
-        <button id="reset-btn" class
+        <button id="reset-btn" class="btn" type="button">إعادة ضبط الجلسة</button>
+        <button id="exit-game-btn" class="btn" type="button">مغادرة الغرفة</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    const FIREBASE_DB_URL = "https://barakat-quiz-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const MAX_PLAYERS = 6;
+    const AUTO_ADVANCE_DELAY_MS = 1200;
+    const STORAGE_PREFIX = "barakat_room6_";
+
+    let advanceTimeoutId = null;
+    let pollIntervalId = null;
+    let lockedForCurrentTurn = false;
+    let clientId = "c_" + Math.random().toString(36).slice(2, 9);
+
+    const gameRoom = {
+      code: null,
+      requiredPlayers: 6,
+      status: "entry",
+      roundId: 1,
+      turnSeq: 1,
+      turnIndex: 0,
+      questions: [],
+      qIndex: 0,
+      players: [],
+      lastEvent: null
+    };
+
+    function isCloudEnabled() {
+      return Boolean(FIREBASE_DB_URL && FIREBASE_DB_URL.startsWith("https://"));
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById("sync-badge");
+      if (isCloudEnabled()) {
+        badge.textContent = "مزامنة سحابية (حتى 6)";
+        badge.classList.remove("warn");
+      } else {
+        badge.textContent = "وضع محلي";
+        badge.classList.add("warn");
+      }
+    }
+
+    function generateFourDigitCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function normalizeFourDigitCode(raw) {
+      const digits = String(raw || "").replace(/\D/g, "").slice(0, 4);
+      return digits.length === 4 ? digits : null;
+    }
+
+    function roomStorageKey(code) {
+      return STORAGE_PREFIX + code;
+    }
+
+    function serializeRoom(room) {
+      return {
+        code: room.code,
+        requiredPlayers: Math.min(MAX_PLAYERS, Math.max(2, Number(room.requiredPlayers) || 6)),
+        status: room.status,
+        roundId: room.roundId,
+        turnSeq: room.turnSeq,
+        turnIndex: room.turnIndex,
+        qIndex: room.qIndex,
+        players: room.players,
+        lastEvent: room.lastEvent,
+        updatedAt: Date.now()
+      };
+    }
+
+    async function loadRoomRemote(code) {
+      if (isCloudEnabled()) {
+        const base = FIREBASE_DB_URL.replace(/\/+$/, "");
+        const res = await fetch(`${base}/rooms/${code}.json`, { cache: "no-store" });
+        if (res.status === 401 || res.status === 403) {
+          throw new Error("رفضت قواعد Firebase قراءة الغرفة (تحقق من Rules).");
+        }
+        if (!res.ok) return null;
+        return await res.json();
+      }
+      try {
+        const raw = localStorage.getItem(roomStorageKey(code));
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function saveRoomState(room) {
+      if (!room.code) return;
+      const data = serializeRoom(room);
+      try {
+        localStorage.setItem(roomStorageKey(room.code), JSON.stringify(data));
+      } catch (_) {}
+
+      if (isCloudEnabled()) {
+        const base = FIREBASE_DB_URL.replace(/\/+$/, "");
+        const res = await fetch(`${base}/rooms/${room.code}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data)
+        });
+        if (!res.ok) {
+          throw new Error(`تعذر حفظ الغرفة في Firebase (رمز ${res.status}).`);
+        }
+      }
+    }
+
+    function stopPolling() {
+      if (pollIntervalId) {
+        clearInterval(pollIntervalId);
+        pollIntervalId = null;
+      }
+    }
+
+    function startPolling(code) {
+      stopPolling();
+      if (!isCloudEnabled() || !code) return;
+      pollIntervalId = setInterval(async () => {
+        if (!gameRoom.code || gameRoom.code !== code) return;
+        try {
+          const remote = await loadRoomRemote(code);
+          if (!remote) return;
+
+          const prevTurnSeq = gameRoom.turnSeq;
+          const prevPlayersCount = gameRoom.players.length;
+          const prevStatus = gameRoom.status;
+          const prevQIndex = gameRoom.qIndex;
+
+          Object.assign(gameRoom, {
+            requiredPlayers: Math.min(MAX_PLAYERS, remote.requiredPlayers ?? gameRoom.requiredPlayers),
+            status: remote.status ?? gameRoom.status,
+            roundId: remote.roundId ?? gameRoom.roundId,
+            turnSeq: remote.turnSeq ?? gameRoom.turnSeq,
+            turnIndex: remote.turnIndex ?? gameRoom.turnIndex,
+            qIndex: remote.qIndex ?? gameRoom.qIndex,
+            players: Array.isArray(remote.players) ? remote.players : gameRoom.players,
+            lastEvent: remote.lastEvent ?? gameRoom.lastEvent
+          });
+
+          if (
+            prevTurnSeq !== gameRoom.turnSeq ||
+            prevPlayersCount !== gameRoom.players.length ||
+            prevStatus !== gameRoom.status ||
+            prevQIndex !== gameRoom.qIndex
+          ) {
+            syncScreens(gameRoom);
+            if (gameRoom.status === "playing") {
+              renderQuestion(gameRoom);
+            }
+          }
+        } catch (_) {}
+      }, 1500);
+    }
+
+    function clearPendingAdvance() {
+      if (advanceTimeoutId) {
+        clearTimeout(advanceTimeoutId);
+        advanceTimeoutId = null;
+      }
+    }
+
+    function showEntryError(msg) {
+      const el = document.getElementById("entry-error");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function hideEntryError() {
+      document.getElementById("entry-error").classList.add("hidden");
+    }
+
+    function syncScreens(room) {
+      const entryScreen = document.getElementById("entry-screen");
+      const lobbyBox = document.getElementById("lobby-box");
+      const playersBar = document.getElementById("players-bar");
+      const gameArea = document.getElementById("game-area");
+      const roomBadge = document.getElementById("room-badge");
+      const turnLabel = document.getElementById("turn-label");
+
+      if (!room.code || room.status === "entry") {
+        clearPendingAdvance();
+        stopPolling();
+        entryScreen.classList.remove("hidden");
+        lobbyBox.classList.add("hidden");
+        playersBar.classList.add("hidden");
+        gameArea.classList.add("hidden");
+        roomBadge.classList.add("hidden");
+        turnLabel.textContent = "واجهة الغرف";
+        return;
+      }
+
+      entryScreen.classList.add("hidden");
+      playersBar.classList.remove("hidden");
+      roomBadge.classList.remove("hidden");
+      roomBadge.textContent = `الغرفة: ${room.code}`;
+
+      const count = room.players.length;
+      const needed = Math.min(MAX_PLAYERS, room.requiredPlayers);
+
+      if (room.status !== "playing" && count < needed) {
+        room.status = "waiting";
+        clearPendingAdvance();
+        lobbyBox.classList.remove("hidden");
+        gameArea.classList.add("hidden");
+        document.getElementById("lobby-status").innerHTML =
+          `<strong>بانتظار اكتمال اللاعبين (${count} / ${needed})</strong><br/>رمز الغرفة: <strong style="letter-spacing:3px;">${room.code}</strong>`;
+        turnLabel.textContent = `انتظار (${count}/${needed})`;
+      } else {
+        lobbyBox.classList.add("hidden");
+        gameArea.classList.remove("hidden");
+        if (room.status !== "playing") {
+          room.status = "playing";
+          room.turnIndex = 0;
+          room.turnSeq = (room.turnSeq || 0) + 1;
+          renderQuestion(room);
+          document.getElementById("feedback").textContent = "بدأت الجولة! أجب عن السؤال للانتقال للدور التالي.";
+        }
+        const current = room.players[room.turnIndex % Math.max(1, room.players.length)];
+        turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
+      }
+
+      renderPlayers(room);
+    }
+
+    function renderPlayers(room) {
+      const bar = document.getElementById("players-bar");
+      bar.innerHTML = room.players.map((p, idx) => `
+        <div class="player-card ${room.status === "playing" && idx === room.turnIndex ? "active" : ""}">
+          <span>${p.name}</span>
+          <strong>${p.score} نقطة</strong>
+        </div>
+      `).join("");
+    }
+
+    function renderQuestion(room) {
+      const list = room.questions;
+      if (!list || !list.length) return;
+
+      const item = list[room.qIndex % list.length];
+      const opts = item.opts || item.options || [];
+      const ansIdx = typeof item.ans === "number" ? item.ans : 0;
+
+      document.getElementById("q-cat").textContent = `التصنيف: ${item.cat || "عام"}`;
+      document.getElementById("q-text").textContent = item.q || item.question || "";
+
+      const optsBox = document.getElementById("q-opts");
+      optsBox.replaceChildren();
+      lockedForCurrentTurn = false;
+
+      opts.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "opt-btn";
+        btn.textContent = optText;
+        btn.addEventListener("click", () => submitAnswer(room, idx, ansIdx, item.note || ""));
+        optsBox.appendChild(btn);
+      });
+    }
+
+    function advanceToNextStage(room, options = {}) {
+      const { statusMessage = null } = options;
+      clearPendingAdvance();
+
+      room.qIndex = (room.qIndex + 1) % Math.max(1, room.questions.length);
+      room.turnSeq = (room.turnSeq || 0) + 1;
+      room.turnIndex = (room.turnIndex + 1) % Math.max(1, room.players.length);
+      lockedForCurrentTurn = false;
+
+      renderQuestion(room);
+      renderPlayers(room);
+      syncScreens(room);
+
+      if (statusMessage) {
+        document.getElementById("feedback").textContent = statusMessage;
+      }
+      saveRoomState(room).catch(() => {});
+    }
+
+    function submitAnswer(room, chosenIdx, correctIdx, note) {
+      if (lockedForCurrentTurn || room.status !== "playing") return;
+
+      lockedForCurrentTurn = true;
+      clearPendingAdvance();
+
+      const currentPlayer = room.players[room.turnIndex % Math.max(1, room.players.length)];
+      const buttons = Array.from(document.querySelectorAll(".opt-btn"));
+      buttons.forEach((b, i) => {
+        b.disabled = true;
+        if (i === correctIdx) b.classList.add("correct");
+        if (i === chosenIdx && chosenIdx !== correctIdx) b.classList.add("wrong");
+      });
+
+      const feedback = document.getElementById("feedback");
+      if (currentPlayer) {
+        if (chosenIdx === correctIdx) {
+          currentPlayer.score = (currentPlayer.score || 0) + 1;
+          feedback.textContent = `أحسنت يا ${currentPlayer.name}! جاري الانتقال للدور التالي... ${note}`;
+        } else {
+          feedback.textContent = `إجابة غير صحيحة. جاري الانتقال للدور التالي... ${note}`;
+        }
+      }
+
+      renderPlayers(room);
+      saveRoomState(room).catch(() => {});
+
+      advanceTimeoutId = setTimeout(() => {
+        advanceToNextStage(room, { statusMessage: "بدأ الدور الجديد." });
+      }, AUTO_ADVANCE_DELAY_MS);
+    }
+
+    document.getElementById("join-code").addEventListener("input", (e) => {
+      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
+    });
+
+    document.getElementById("create-room-btn").addEventListener("click", async () => {
+      hideEntryError();
+      const name = (document.getElementById("create-name").value || "").trim() || "اللاعب 1";
+      const seats = Math.min(MAX_PLAYERS, Math.max(2, Number(document.getElementById("create-seats").value || 6)));
+      const code = generateFourDigitCode();
+
+      gameRoom.code = code;
+      gameRoom.requiredPlayers = seats;
+      gameRoom.status = "waiting";
+      gameRoom.players = [{ id: clientId, name, score: 0 }];
+      gameRoom.turnIndex = 0;
+      gameRoom.qIndex = 0;
+
+      try {
+        await saveRoomState(gameRoom);
+        syncScreens(gameRoom);
+        startPolling(code);
+      } catch (err) {
+        showEntryError(err.message || "تعذر إنشاء الغرفة في السحابة.");
+      }
+    });
+
+    document.getElementById("join-room-btn").addEventListener("click", async () => {
+      hideEntryError();
+      const name = (document.getElementById("join-name").value || "").trim() || "لاعب جديد";
+      const code = normalizeFourDigitCode(document.getElementById("join-code").value);
+      if (!code) {
+        showEntryError("أدخل رمزًا مكوّنًا من 4 أرقام فقط.");
+        return;
+      }
+
+      try {
+        const saved = await loadRoomRemote(code);
+        if (!saved) {
+          showEntryError("لم يتم العثور على غرفة بهذا الرمز. تأكد من فتح نفس الرابط في الجهازين ومن قواعد Realtime Database.");
+          return;
+        }
+
+        Object.assign(gameRoom, saved);
+        gameRoom.requiredPlayers = Math.min(MAX_PLAYERS, Number(saved.requiredPlayers) || 6);
+        if (!Array.isArray(gameRoom.players)) gameRoom.players = [];
+
+        const alreadyIn = gameRoom.players.some((p) => p.id === clientId);
+        if (!alreadyIn && gameRoom.players.length < gameRoom.requiredPlayers) {
+          gameRoom.players.push({ id: clientId, name, score: 0 });
+        }
+
+        await saveRoomState(gameRoom);
+        syncScreens(gameRoom);
+        startPolling(code);
+      } catch (err) {
+        showEntryError(err.message || "تعذر الدخول إلى الغرفة.");
+      }
+    });
+
+    document.getElementById("start-now-btn").addEventListener("click", async () => {
+      if (gameRoom.players.length < 1) return;
+      gameRoom.status = "playing";
+      gameRoom.turnIndex = 0;
+      gameRoom.turnSeq = (gameRoom.turnSeq || 0) + 1;
+      syncScreens(gameRoom);
+      renderQuestion(gameRoom);
+      await saveRoomState(gameRoom).catch(() => {});
+    });
+
+    document.getElementById("add-guest-btn").addEventListener("click", async () => {
+      const cap = Math.min(MAX_PLAYERS, gameRoom.requiredPlayers);
+      if (gameRoom.players.length >= cap) return;
+      gameRoom.players.push({
+        id: `guest_${gameRoom.players.length + 1}`,
+        name: `اللاعب ${gameRoom.players.length + 1}`,
+        score: 0
+      });
+      await saveRoomState(gameRoom).catch(() => {});
+      syncScreens(gameRoom);
+    });
+
+    function leaveRoom() {
+      gameRoom.code = null;
+      gameRoom.status = "entry";
+      gameRoom.players = [];
+      syncScreens(gameRoom);
+    }
+
+    document.getElementById("leave-room-btn").addEventListener("click", leaveRoom);
+    document.getElementById("exit-game-btn").addEventListener("click", leaveRoom);
+
+    document.getElementById("next-btn").addEventListener("click", () => {
+      advanceToNextStage(gameRoom, { statusMessage: "بدأ الدور الجديد." });
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", async () => {
+      clearPendingAdvance();
+      gameRoom.players.forEach((p) => (p.score = 0));
+      gameRoom.status = "playing";
+      gameRoom.turnIndex = 0;
+      gameRoom.qIndex = 0;
+      gameRoom.roundId += 1;
+      gameRoom.turnSeq += 1;
+      lockedForCurrentTurn = false;
+      renderQuestion(gameRoom);
+      renderPlayers(gameRoom);
+      await saveRoomState(gameRoom).catch(() => {});
+      document.getElementById("feedback").textContent = "تمت إعادة ضبط الجلسة.";
+    });
+
+    async function initGame() {
+      updateSyncBadge();
+      try {
+        const res = await fetch("./questions.json", { cache: "no-store" });
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (data.questions || []);
+        gameRoom.questions = items;
+        document.getElementById("bank-count").textContent = `${items.length} سؤالًا`;
+      } catch (_) {
+        document.getElementById("bank-count").textContent = "تعذر تحميل questions.json";
+      }
+      syncScreens(gameRoom);
+    }
+
+    initGame();
+  </script>
+</body>
+</html>
