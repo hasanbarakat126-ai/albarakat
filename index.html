@@ -786,6 +786,7 @@
     let watchIntervalId = null;
     let watchRoomsIntervalId = null;
     let watchedRoomCode = null;
+    let isRefreshingWatchList = false;
     let idleIntervalId = null;
     let resultAdvanceTimerId = null;
     let lastRenderedSig = "";
@@ -971,9 +972,10 @@
     }
 
     async function loadRoomRemote(code) {
+      const cleanKey = encodeURIComponent(String(code || "").trim());
       if (isCloudEnabled()) {
         const base = FIREBASE_DB_URL.replace(/\/+$/, "");
-        const res = await fetch(`${base}/rooms/${code}.json`, { cache: "no-store" });
+        const res = await fetch(`${base}/rooms/${cleanKey}.json`, { cache: "no-store" });
         if (res.status === 401 || res.status === 403) {
           throw new Error("رفضت قواعد Firebase قراءة الغرفة (تحقق من Rules).");
         }
@@ -981,7 +983,7 @@
         return await res.json();
       }
       try {
-        const raw = localStorage.getItem(STORAGE_PREFIX + code);
+        const raw = localStorage.getItem(STORAGE_PREFIX + String(code || "").trim());
         return raw ? JSON.parse(raw) : null;
       } catch (_) {
         return null;
@@ -1000,7 +1002,7 @@
         if (!obj || typeof obj !== "object") return [];
         return Object.entries(obj)
           .filter(([, val]) => val && typeof val === "object")
-          .map(([code, val]) => ({ ...val, code: val.code || code }))
+          .map(([code, val]) => ({ ...val, code: String((val.code || code)).trim() }))
           .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       }
       const list = [];
@@ -1009,7 +1011,7 @@
         if (k && k.startsWith(STORAGE_PREFIX)) {
           try {
             const val = JSON.parse(localStorage.getItem(k));
-            if (val && val.code) list.push(val);
+            if (val && val.code) list.push({ ...val, code: String(val.code).trim() });
           } catch (_) {}
         }
       }
@@ -1026,7 +1028,7 @@
 
       if (isCloudEnabled()) {
         const base = FIREBASE_DB_URL.replace(/\/+$/, "");
-        const res = await fetch(`${base}/rooms/${room.code}.json`, {
+        const res = await fetch(`${base}/rooms/${encodeURIComponent(room.code)}.json`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data)
@@ -1053,7 +1055,17 @@
       return status || "—";
     }
 
+    function markSelectedWatchCard(codeKey) {
+      const container = document.getElementById("watch-rooms-list");
+      container.querySelectorAll("[data-watch-code]").forEach((btn) => {
+        if (btn.getAttribute("data-watch-code") === codeKey) btn.classList.add("selected");
+        else btn.classList.remove("selected");
+      });
+    }
+
     async function refreshWatchRoomsList() {
+      if (isRefreshingWatchList) return;
+      isRefreshingWatchList = true;
       const container = document.getElementById("watch-rooms-list");
       const errEl = document.getElementById("watch-error");
       try {
@@ -1063,13 +1075,14 @@
           return;
         }
         container.innerHTML = rooms.map((r) => {
+          const codeKey = String(r.code || "").trim();
           const players = normalizePlayers(r.players);
           const names = players.map((p) => p.name).join("، ") || "بدون لاعبين";
-          const isSelected = watchedRoomCode === String(r.code);
+          const isSelected = watchedRoomCode === codeKey;
           return `
-            <button type="button" class="watch-room-card ${isSelected ? "selected" : ""}" data-watch-code="${escapeHtml(r.code)}">
+            <button type="button" class="watch-room-card ${isSelected ? "selected" : ""}" data-watch-code="${escapeHtml(codeKey)}">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong>غرفة ${escapeHtml(r.code)}</strong>
+                <strong>غرفة ${escapeHtml(codeKey)}</strong>
                 <span class="badge">${formatRoomStatusArabic(r.status)}</span>
               </div>
               <div class="player-meta">الجولة: ${Math.min(TOTAL_ROUNDS, r.roundNumber || 1)} / ${TOTAL_ROUNDS} — اللاعبون (${players.length})</div>
@@ -1079,25 +1092,35 @@
         }).join("");
 
         container.querySelectorAll("[data-watch-code]").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const code = btn.getAttribute("data-watch-code");
+          btn.addEventListener("click", async () => {
+            const code = (btn.getAttribute("data-watch-code") || "").trim();
+            if (!code) return;
             document.getElementById("watch-code-input").value = code;
-            connectWatchRoom(code);
+            await connectWatchRoom(code);
+            const panel = document.getElementById("watch-panel");
+            if (panel && !panel.classList.contains("hidden")) {
+              panel.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
           });
         });
       } catch (e) {
         container.innerHTML = "";
         errEl.textContent = e.message || "تعذر جلب قائمة الغرف.";
         errEl.classList.remove("hidden");
+      } finally {
+        isRefreshingWatchList = false;
       }
     }
 
     function renderWatchData(code, remote) {
-      watchedRoomCode = code;
+      const codeKey = String(code || "").trim();
+      watchedRoomCode = codeKey;
+      markSelectedWatchCard(codeKey);
+
       const panel = document.getElementById("watch-panel");
       panel.classList.remove("hidden");
       document.getElementById("room-badge").classList.remove("hidden");
-      document.getElementById("room-badge").textContent = `الغرفة: ${code}`;
+      document.getElementById("room-badge").textContent = `الغرفة: ${codeKey}`;
       document.getElementById("round-badge").classList.remove("hidden");
       document.getElementById("round-badge").textContent = `الجولة: ${Math.min(TOTAL_ROUNDS, remote.roundNumber || 1)} / ${TOTAL_ROUNDS}`;
 
@@ -1151,21 +1174,25 @@
     async function connectWatchRoom(rawCode) {
       const errEl = document.getElementById("watch-error");
       errEl.classList.add("hidden");
-      const code = normalizeFourDigitCode(rawCode);
+      const clean = String(rawCode || "").trim();
+      const code = normalizeFourDigitCode(clean) || clean;
       if (!code) {
-        errEl.textContent = "أدخل رمز غرفة مكوّنًا من 4 أرقام.";
+        errEl.textContent = "أدخل رمز غرفة صحيحًا.";
         errEl.classList.remove("hidden");
         return;
       }
       try {
-        const remote = await loadRoomRemote(code);
+        let remote = await loadRoomRemote(code);
+        if (!remote && isCloudEnabled()) {
+          const all = await loadAllRoomsRemote();
+          remote = all.find((r) => String(r.code || "").trim() === code) || null;
+        }
         if (!remote) {
           errEl.textContent = "لم يتم العثور على غرفة بهذا الرمز.";
           errEl.classList.remove("hidden");
           return;
         }
         renderWatchData(code, remote);
-        refreshWatchRoomsList();
         if (watchIntervalId) clearInterval(watchIntervalId);
         watchIntervalId = setInterval(async () => {
           try {
@@ -2282,11 +2309,12 @@
 
       if (IS_WATCH_MODE) {
         await refreshWatchRoomsList();
-        watchRoomsIntervalId = setInterval(refreshWatchRoomsList, 4000);
+        watchRoomsIntervalId = setInterval(refreshWatchRoomsList, 6000);
         const initialRoom = urlParams.get("room");
         if (initialRoom) {
-          document.getElementById("watch-code-input").value = initialRoom.replace(/\D/g, "").slice(0, 4);
-          connectWatchRoom(initialRoom);
+          const cleanInit = String(initialRoom).trim();
+          document.getElementById("watch-code-input").value = cleanInit.replace(/\D/g, "").slice(0, 4) || cleanInit;
+          connectWatchRoom(cleanInit);
         }
       }
     }
