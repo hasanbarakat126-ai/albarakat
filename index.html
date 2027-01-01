@@ -210,6 +210,37 @@
       -webkit-user-select: text;
     }
 
+    .watch-rooms-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+
+    .watch-room-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: #fff;
+      text-align: right;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: 0.15s ease;
+    }
+
+    .watch-room-card:hover {
+      border-color: var(--primary);
+      background: #f0fdfa;
+    }
+
+    .watch-room-card.selected {
+      border-color: var(--primary);
+      background: #ecfdf5;
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.15);
+    }
+
     .lobby-box {
       border: 1px dashed var(--primary);
       background: #f0fdfa;
@@ -537,14 +568,22 @@
     </div>
 
     <section id="watch-screen" class="watch-screen hidden">
-      <h2 style="margin:0 0 6px;">وضع المشاهدة المخفي (قراءة فقط)</h2>
-      <div style="color:var(--muted);font-size:0.95rem;margin-bottom:12px;">
-        لا تتم إضافتك إلى قائمة اللاعبين ولا يُرسل هذا الوضع أي أوامر تعديل أو حذف إلى الغرفة.
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h2 style="margin:0;">وضع المشاهدة المخفي (قراءة فقط)</h2>
+        <button id="watch-refresh-btn" class="btn" type="button">تحديث الغرف</button>
       </div>
+      <div style="color:var(--muted);font-size:0.95rem;margin-top:4px;">
+        اضغط على أي غرفة من القائمة بالأسفل لمتابعتها مباشرة دون معرفة رمزها مسبقًا ودون الظهور كلاعب.
+      </div>
+
+      <div id="watch-rooms-list" class="watch-rooms-list">
+        <div style="color:var(--muted);font-size:0.95rem;">جارٍ البحث عن الغرف المفتوحة...</div>
+      </div>
+
       <div class="watch-controls">
         <input id="watch-code-input" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" style="max-width:160px;" />
         <button id="watch-paste-btn" class="btn" type="button">لصق</button>
-        <button id="watch-connect-btn" class="btn primary" type="button">متابعة الغرفة</button>
+        <button id="watch-connect-btn" class="btn primary" type="button">متابعة بالرمز</button>
       </div>
       <div id="watch-error" class="feedback hidden" style="border-right-color:var(--danger);"></div>
 
@@ -745,6 +784,8 @@
 
     let pollIntervalId = null;
     let watchIntervalId = null;
+    let watchRoomsIntervalId = null;
+    let watchedRoomCode = null;
     let idleIntervalId = null;
     let resultAdvanceTimerId = null;
     let lastRenderedSig = "";
@@ -947,6 +988,34 @@
       }
     }
 
+    async function loadAllRoomsRemote() {
+      if (isCloudEnabled()) {
+        const base = FIREBASE_DB_URL.replace(/\/+$/, "");
+        const res = await fetch(`${base}/rooms.json`, { cache: "no-store" });
+        if (res.status === 401 || res.status === 403) {
+          throw new Error("قواعد Firebase تمنع قراءة قائمة الغرف (rooms.json)؛ أدخل الرمز يدويًا أو اسمح بالقراءة على rooms.");
+        }
+        if (!res.ok) return [];
+        const obj = await res.json();
+        if (!obj || typeof obj !== "object") return [];
+        return Object.entries(obj)
+          .filter(([, val]) => val && typeof val === "object")
+          .map(([code, val]) => ({ ...val, code: val.code || code }))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      }
+      const list = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(STORAGE_PREFIX)) {
+          try {
+            const val = JSON.parse(localStorage.getItem(k));
+            if (val && val.code) list.push(val);
+          } catch (_) {}
+        }
+      }
+      return list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    }
+
     async function saveRoomState(room) {
       if (IS_WATCH_MODE) return;
       if (!room.code) return;
@@ -976,7 +1045,55 @@
         .replace(/"/g, "&quot;");
     }
 
+    function formatRoomStatusArabic(status) {
+      if (status === "waiting") return "بانتظار اللاعبين";
+      if (status === "playing") return "جارية الآن";
+      if (status === "tiebreak") return "سؤال ترجيحي";
+      if (status === "finished") return "منتهية";
+      return status || "—";
+    }
+
+    async function refreshWatchRoomsList() {
+      const container = document.getElementById("watch-rooms-list");
+      const errEl = document.getElementById("watch-error");
+      try {
+        const rooms = await loadAllRoomsRemote();
+        if (!rooms.length) {
+          container.innerHTML = `<div style="color:var(--muted);font-size:0.95rem;">لا توجد غرف مسجلة حاليًا.</div>`;
+          return;
+        }
+        container.innerHTML = rooms.map((r) => {
+          const players = normalizePlayers(r.players);
+          const names = players.map((p) => p.name).join("، ") || "بدون لاعبين";
+          const isSelected = watchedRoomCode === String(r.code);
+          return `
+            <button type="button" class="watch-room-card ${isSelected ? "selected" : ""}" data-watch-code="${escapeHtml(r.code)}">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>غرفة ${escapeHtml(r.code)}</strong>
+                <span class="badge">${formatRoomStatusArabic(r.status)}</span>
+              </div>
+              <div class="player-meta">الجولة: ${Math.min(TOTAL_ROUNDS, r.roundNumber || 1)} / ${TOTAL_ROUNDS} — اللاعبون (${players.length})</div>
+              <div class="player-meta">${escapeHtml(names)}</div>
+            </button>
+          `;
+        }).join("");
+
+        container.querySelectorAll("[data-watch-code]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const code = btn.getAttribute("data-watch-code");
+            document.getElementById("watch-code-input").value = code;
+            connectWatchRoom(code);
+          });
+        });
+      } catch (e) {
+        container.innerHTML = "";
+        errEl.textContent = e.message || "تعذر جلب قائمة الغرف.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
     function renderWatchData(code, remote) {
+      watchedRoomCode = code;
       const panel = document.getElementById("watch-panel");
       panel.classList.remove("hidden");
       document.getElementById("room-badge").classList.remove("hidden");
@@ -987,7 +1104,7 @@
       const players = normalizePlayers(remote.players);
       const current = players[(remote.turnIndex || 0) % Math.max(1, players.length)];
       document.getElementById("watch-meta").textContent =
-        `الحالة: ${remote.status || "—"} | الدور: ${current ? current.name : "—"} | ${remote.lastSummary || ""}`;
+        `الحالة: ${formatRoomStatusArabic(remote.status)} | الدور: ${current ? current.name : "—"} | ${remote.lastSummary || ""}`;
 
       document.getElementById("watch-players").innerHTML = players.map((p, idx) => `
         <div class="player-card ${idx === remote.turnIndex && p.activeInGame !== false ? "active" : ""} ${p.activeInGame === false ? "excluded" : ""}">
@@ -1048,6 +1165,7 @@
           return;
         }
         renderWatchData(code, remote);
+        refreshWatchRoomsList();
         if (watchIntervalId) clearInterval(watchIntervalId);
         watchIntervalId = setInterval(async () => {
           try {
@@ -1854,6 +1972,8 @@
       connectWatchRoom(document.getElementById("watch-code-input").value);
     });
 
+    document.getElementById("watch-refresh-btn").addEventListener("click", refreshWatchRoomsList);
+
     document.getElementById("swap-cards-btn").addEventListener("click", async () => {
       const myPlayer = gameRoom.players.find((p) => p.id === clientId);
       const currentPlayer = gameRoom.players[gameRoom.turnIndex % Math.max(1, gameRoom.players.length)];
@@ -2161,6 +2281,8 @@
       syncScreens(gameRoom);
 
       if (IS_WATCH_MODE) {
+        await refreshWatchRoomsList();
+        watchRoomsIntervalId = setInterval(refreshWatchRoomsList, 4000);
         const initialRoom = urlParams.get("room");
         if (initialRoom) {
           document.getElementById("watch-code-input").value = initialRoom.replace(/\D/g, "").slice(0, 4);
