@@ -35,7 +35,7 @@
     }
 
     .app {
-      max-width: 920px;
+      max-width: 940px;
       margin: 0 auto;
       background: var(--card);
       border: 1px solid var(--border);
@@ -180,7 +180,7 @@
 
     .entry-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 14px;
       margin-top: 12px;
     }
@@ -209,11 +209,19 @@
       background: #fff;
     }
 
+    .code-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
     .code-input {
       text-align: center;
       letter-spacing: 6px;
       font-weight: 700;
       font-size: 1.25rem !important;
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     .lobby-box {
@@ -297,8 +305,8 @@
 
     .hand-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
       margin-top: 10px;
     }
 
@@ -324,6 +332,22 @@
     .card-item:disabled {
       opacity: 0.65;
       cursor: not-allowed;
+    }
+
+    .preview-opts {
+      list-style: none;
+      margin: 4px 0 0;
+      padding: 6px 0 0;
+      border-top: 1px dashed #cbd5e1;
+      display: grid;
+      gap: 4px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .preview-opts li.is-ans {
+      color: var(--primary-dark);
+      font-weight: 700;
     }
 
     .target-row {
@@ -380,6 +404,28 @@
     }
 
     .opt-btn:hover:not(:disabled) { background: #eef2ff; border-color: #6366f1; }
+    .opt-btn.correct { background: #dcfce7; border-color: var(--ok); color: #14532d; font-weight: 700; }
+    .opt-btn.wrong { background: #fee2e2; border-color: var(--danger); color: #7f1d1d; font-weight: 700; }
+
+    .verdict-banner {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .verdict-banner.ok {
+      background: #dcfce7;
+      border: 1px solid #86efac;
+      color: #14532d;
+    }
+
+    .verdict-banner.bad {
+      background: #fee2e2;
+      border: 1px solid #fca5a5;
+      color: #7f1d1d;
+    }
 
     .feedback {
       margin-top: 14px;
@@ -469,6 +515,7 @@
       font-size: 1rem;
       cursor: pointer;
       font-weight: 700;
+      white-space: nowrap;
     }
 
     .btn.primary {
@@ -525,7 +572,7 @@
 
     <div id="entry-screen" class="entry-screen hidden">
       <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
-      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — اضغط على البطاقة مباشرة لتوجيهها، 8 جولات لإعلان الفائز، وسؤال ترجيحي بالسرعة عند التعادل.</div>
+      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — يمكنك لصق الرمز مباشرة أو بالضغط على زر «لصق».</div>
 
       <div class="entry-grid">
         <div class="entry-card">
@@ -544,7 +591,10 @@
         <div class="entry-card">
           <strong>دخول غرفة برمز (4 أرقام)</strong>
           <input id="join-name" type="text" placeholder="اسمك" />
-          <input id="join-code" class="code-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" />
+          <div class="code-row">
+            <input id="join-code" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" placeholder="0000" />
+            <button id="paste-code-btn" class="btn" type="button">لصق</button>
+          </div>
           <button id="join-room-btn" class="btn" type="button">دخول الغرفة</button>
         </div>
       </div>
@@ -565,7 +615,7 @@
     <div id="game-area" class="hidden">
       <div id="hand-box" class="hand-box">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-          <strong>بطاقاتك الأربعة — اضغط على البطاقة مباشرة لتوجيهها</strong>
+          <strong>بطاقاتك الأربعة وخياراتها — اضغط على البطاقة لتوجيهها مباشرة</strong>
           <span id="hand-owner" class="badge">بطاقاتي</span>
         </div>
         <div id="hand-grid" class="hand-grid"></div>
@@ -604,6 +654,7 @@
         <div id="q-cat" class="cat">التصنيف</div>
         <div id="q-text" class="q-text">جارٍ تحميل الأسئلة...</div>
         <div id="q-opts" class="opts"></div>
+        <div id="verdict-banner" class="verdict-banner hidden"></div>
       </div>
 
       <div id="tiebreak-box" class="tiebreak-box hidden">
@@ -669,6 +720,7 @@
     const TOTAL_ROUNDS = 8;
     const MAX_SWAPS = 2;
     const IDLE_TIMEOUT_MS = 60000;
+    const RESULT_DISPLAY_MS = 3500;
     const RECENT_COOLDOWN_RATIO = 0.4;
     const RECENT_COOLDOWN_CAP = 100;
     const MAX_CHAT_MESSAGES = 30;
@@ -682,6 +734,7 @@
 
     let pollIntervalId = null;
     let idleIntervalId = null;
+    let resultAdvanceTimerId = null;
     let lastRenderedSig = "";
     let idleActionInFlight = false;
     let sendingInFlight = false;
@@ -689,15 +742,16 @@
     const gameRoom = {
       code: null,
       requiredPlayers: 6,
-      status: "entry", // "entry" | "waiting" | "playing" | "tiebreak" | "finished"
-      phase: "choose",
+      status: "entry",
+      phase: "choose", // "choose" | "answer" | "result"
       phaseStartedAt: null,
+      resultShownUntil: null,
       roundNumber: 1,
       turnsInRound: 0,
       turnIndex: 0,
-      activeCard: null,
-      tiebreak: null, // { qIndex, participantIds, startedAt, answers: { [id]: { correct, elapsedMs } }, winnerId }
-      chatMessages: [], // { id, name, text, at }
+      activeCard: null, // { ownerId, targetId, qIndex, customQuestion, isCustom, answered, chosenIdx, correctIdx, isCorrect, questionSnapshot }
+      tiebreak: null,
+      chatMessages: [],
       questions: [],
       recentHistory: [],
       lastSummary: "",
@@ -849,6 +903,7 @@
         status: room.status,
         phase: room.phase,
         phaseStartedAt: room.phaseStartedAt || Date.now(),
+        resultShownUntil: room.resultShownUntil || null,
         roundNumber: room.roundNumber || 1,
         turnsInRound: room.turnsInRound || 0,
         turnIndex: room.turnIndex,
@@ -914,9 +969,16 @@
       }
     }
 
+    function clearResultTimer() {
+      if (resultAdvanceTimerId) {
+        clearTimeout(resultAdvanceTimerId);
+        resultAdvanceTimerId = null;
+      }
+    }
+
     function renderIdleBadge() {
       const badge = document.getElementById("idle-badge");
-      if (!badge || gameRoom.status !== "playing" || !gameRoom.phaseStartedAt) {
+      if (!badge || gameRoom.status !== "playing" || gameRoom.phase === "result" || !gameRoom.phaseStartedAt) {
         if (badge) badge.classList.add("hidden");
         return;
       }
@@ -939,6 +1001,7 @@
       if (tied.length > 1) {
         room.status = "tiebreak";
         room.activeCard = null;
+        room.resultShownUntil = null;
         room.tiebreak = {
           qIndex: drawUniqueQuestionIndex(),
           participantIds: tied.map((p) => p.id),
@@ -967,8 +1030,24 @@
       room.turnIndex = getNextActiveTurnIndex(room, room.turnIndex);
     }
 
+    function scheduleResultAdvance(room) {
+      clearResultTimer();
+      const delay = Math.max(400, (room.resultShownUntil || Date.now()) - Date.now());
+      resultAdvanceTimerId = setTimeout(async () => {
+        if (room.status !== "playing" || room.phase !== "result") return;
+        room.activeCard = null;
+        room.resultShownUntil = null;
+        room.phase = "choose";
+        room.phaseStartedAt = Date.now();
+        advanceRoundOrTurn(room);
+        lastRenderedSig = "";
+        await saveRoomState(room).catch(() => {});
+        syncScreens(room);
+      }, delay);
+    }
+
     async function handleIdleTimeout(room) {
-      if (idleActionInFlight || room.status !== "playing" || !room.players.length) return;
+      if (idleActionInFlight || room.status !== "playing" || room.phase === "result" || !room.players.length) return;
       idleActionInFlight = true;
       try {
         const offender = (room.phase === "answer" && room.activeCard)
@@ -987,6 +1066,7 @@
         }
 
         room.activeCard = null;
+        room.resultShownUntil = null;
         room.phase = "choose";
         room.phaseStartedAt = Date.now();
 
@@ -1005,7 +1085,7 @@
     function startIdleWatcher() {
       stopIdleWatcher();
       idleIntervalId = setInterval(() => {
-        if (gameRoom.status !== "playing" || !gameRoom.phaseStartedAt) {
+        if (gameRoom.status !== "playing" || gameRoom.phase === "result" || !gameRoom.phaseStartedAt) {
           renderIdleBadge();
           return;
         }
@@ -1054,6 +1134,7 @@
             status: remote.status ?? gameRoom.status,
             phase: remote.phase ?? gameRoom.phase,
             phaseStartedAt: remote.phaseStartedAt ?? gameRoom.phaseStartedAt,
+            resultShownUntil: remote.resultShownUntil ?? null,
             roundNumber: remote.roundNumber ?? gameRoom.roundNumber,
             turnsInRound: remote.turnsInRound ?? gameRoom.turnsInRound,
             turnIndex: remote.turnIndex ?? gameRoom.turnIndex,
@@ -1084,6 +1165,14 @@
       document.getElementById("entry-error").classList.add("hidden");
     }
 
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     function renderChat(room) {
       const box = document.getElementById("chat-messages");
       const msgs = Array.isArray(room.chatMessages) ? room.chatMessages : [];
@@ -1098,14 +1187,6 @@
         </div>
       `).join("");
       box.scrollTop = box.scrollHeight;
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
     }
 
     function renderTiebreak(room) {
@@ -1156,7 +1237,6 @@
       const correct = chosenIdx === correctIdx;
       tb.answers[clientId] = { correct, elapsedMs };
 
-      // إذا أجاب جميع المتعادلين، نحسم الفائز بالصحة ثم الأسرع
       const allAnswered = tb.participantIds.every((id) => Boolean(tb.answers[id]));
       if (allAnswered) {
         const correctEntries = tb.participantIds
@@ -1170,7 +1250,6 @@
           room.lastSummary = `حُسم التعادل لصالح ${winPlayer ? winPlayer.name : "الفائز"} بإجابة صحيحة في ${(correctEntries[0].elapsedMs / 1000).toFixed(2)} ثانية!`;
           room.status = "finished";
         } else {
-          // إن أخطأ الجميع نطرح سؤال ترجيحي جديد
           room.tiebreak = {
             qIndex: drawUniqueQuestionIndex(),
             participantIds: [...tb.participantIds],
@@ -1189,16 +1268,14 @@
 
     function renderWinnerScreen(room) {
       const sorted = [...room.players].sort((a, b) => (b.score || 0) - (a.score || 0));
-      let winnerName = sorted[0] ? sorted[0].name : "—";
       let headline = "";
 
       if (room.tiebreak && room.tiebreak.winnerId) {
         const tbWinner = room.players.find((p) => p.id === room.tiebreak.winnerId);
         const tbData = room.tiebreak.answers && room.tiebreak.answers[room.tiebreak.winnerId];
         if (tbWinner) {
-          winnerName = tbWinner.name;
           const sec = tbData ? (tbData.elapsedMs / 1000).toFixed(2) : "";
-          headline = `الفائز بالسؤال الترجيحي: ${winnerName} (${tbWinner.score || 0} نقطة${sec ? ` — الزمن: ${sec} ث` : ""})`;
+          headline = `الفائز بالسؤال الترجيحي: ${tbWinner.name} (${tbWinner.score || 0} نقطة${sec ? ` — الزمن: ${sec} ث` : ""})`;
         }
       }
 
@@ -1233,6 +1310,7 @@
       if (!room.code || room.status === "entry") {
         stopPolling();
         stopIdleWatcher();
+        clearResultTimer();
         lobbyBox.classList.add("hidden");
         playersBar.classList.add("hidden");
         gameArea.classList.add("hidden");
@@ -1265,6 +1343,7 @@
 
       if (room.status === "waiting" && count < needed) {
         stopIdleWatcher();
+        clearResultTimer();
         document.getElementById("idle-badge").classList.add("hidden");
         lobbyBox.classList.remove("hidden");
         gameArea.classList.add("hidden");
@@ -1273,6 +1352,7 @@
         turnLabel.textContent = `انتظار (${count}/${needed})`;
       } else if (room.status === "tiebreak") {
         stopIdleWatcher();
+        clearResultTimer();
         document.getElementById("idle-badge").classList.add("hidden");
         lobbyBox.classList.add("hidden");
         gameArea.classList.remove("hidden");
@@ -1285,6 +1365,7 @@
         renderChat(room);
       } else if (room.status === "finished") {
         stopIdleWatcher();
+        clearResultTimer();
         document.getElementById("idle-badge").classList.add("hidden");
         lobbyBox.classList.add("hidden");
         gameArea.classList.remove("hidden");
@@ -1308,8 +1389,6 @@
         gameArea.classList.remove("hidden");
         document.getElementById("winner-box").classList.add("hidden");
         document.getElementById("tiebreak-box").classList.add("hidden");
-        startIdleWatcher();
-        renderIdleBadge();
 
         const activeCount = getActiveIndices(room.players).length;
         const current = room.players[room.turnIndex % Math.max(1, room.players.length)];
@@ -1318,12 +1397,16 @@
           : null;
 
         if (activeCount === 0) {
+          stopIdleWatcher();
           turnLabel.textContent = "جميع اللاعبين مستبعدون";
           document.getElementById("hand-box").classList.add("hidden");
           document.getElementById("question-box").classList.add("hidden");
           document.getElementById("feedback").textContent =
             "تم استبعاد جميع اللاعبين للخمول؛ أعد لاعبًا إن لم يستنفد فرصة العودة، أو أعد ضبط الجلسة.";
         } else if (room.phase === "choose") {
+          clearResultTimer();
+          startIdleWatcher();
+          renderIdleBadge();
           turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
           document.getElementById("hand-box").classList.remove("hidden");
           document.getElementById("question-box").classList.add("hidden");
@@ -1333,7 +1416,17 @@
               `${room.lastSummary} — انتقل الدور إلى ${current ? current.name : "اللاعب التالي"}.`;
           }
         } else {
-          turnLabel.textContent = `الإجابة على: ${target ? target.name : "—"}`;
+          if (room.phase === "result") {
+            stopIdleWatcher();
+            renderIdleBadge();
+            scheduleResultAdvance(room);
+            turnLabel.textContent = "نتيجة الإجابة";
+          } else {
+            clearResultTimer();
+            startIdleWatcher();
+            renderIdleBadge();
+            turnLabel.textContent = `الإجابة على: ${target ? target.name : "—"}`;
+          }
           document.getElementById("hand-box").classList.add("hidden");
           document.getElementById("question-box").classList.remove("hidden");
           renderActiveQuestion(room);
@@ -1413,14 +1506,20 @@
 
       hand.forEach((qIdx, idx) => {
         const q = room.questions[qIdx % Math.max(1, room.questions.length)] || {};
+        const opts = q.opts || q.options || [];
+        const ansIdx = typeof q.ans === "number" ? q.ans : 0;
         const card = document.createElement("button");
         card.type = "button";
         card.className = "card-item";
         card.disabled = !isMyTurn || targets.length === 0 || sendingInFlight;
         const qText = q.q || q.question || "سؤال";
+        const previewHtml = opts.length
+          ? `<ul class="preview-opts">${opts.map((o, i) => `<li class="${i === ansIdx ? "is-ans" : ""}">${escapeHtml(o)}</li>`).join("")}</ul>`
+          : "";
         card.innerHTML = `
           <span class="cat">بطاقة ${idx + 1} — ${escapeHtml(q.cat || "عام")}</span>
-          <strong>${escapeHtml(qText.slice(0, 80))}${qText.length > 80 ? "..." : ""}</strong>
+          <strong>${escapeHtml(qText.slice(0, 85))}${qText.length > 85 ? "..." : ""}</strong>
+          ${previewHtml}
         `;
         card.addEventListener("click", () => sendCardDirectly(idx));
         grid.appendChild(card);
@@ -1452,6 +1551,7 @@
       const targetId = document.getElementById("target-player-select").value;
       if (!targetId) return;
 
+      const qObj = gameRoom.questions[qIndex % Math.max(1, gameRoom.questions.length)] || {};
       sendingInFlight = true;
       try {
         gameRoom.activeCard = {
@@ -1459,10 +1559,21 @@
           targetId,
           qIndex,
           customQuestion: null,
+          questionSnapshot: {
+            cat: qObj.cat || "عام",
+            q: qObj.q || qObj.question || "",
+            opts: qObj.opts || qObj.options || [],
+            ans: typeof qObj.ans === "number" ? qObj.ans : 0,
+            note: qObj.note || ""
+          },
           isCustom: false,
-          answered: false
+          answered: false,
+          chosenIdx: null,
+          correctIdx: typeof qObj.ans === "number" ? qObj.ans : 0,
+          isCorrect: null
         };
         gameRoom.phase = "answer";
+        gameRoom.resultShownUntil = null;
         gameRoom.phaseStartedAt = Date.now();
         document.getElementById("custom-q-box").classList.add("hidden");
 
@@ -1478,13 +1589,15 @@
       const active = room.activeCard;
       if (!active) return;
 
+      const bankQ = room.questions[active.qIndex % Math.max(1, room.questions.length)] || {};
       const item = active.isCustom && active.customQuestion
         ? active.customQuestion
-        : (room.questions[active.qIndex % Math.max(1, room.questions.length)] || {});
+        : (active.questionSnapshot || bankQ);
       const opts = item.opts || item.options || [];
-      const ansIdx = typeof item.ans === "number" ? item.ans : 0;
+      const ansIdx = typeof item.ans === "number" ? item.ans : (typeof active.correctIdx === "number" ? active.correctIdx : 0);
       const targetPlayer = room.players.find((p) => p.id === active.targetId);
-      const canAnswer = !active.answered && targetPlayer && targetPlayer.id === clientId && targetPlayer.activeInGame !== false;
+      const isResult = room.phase === "result" || Boolean(active.answered);
+      const canAnswer = !isResult && targetPlayer && targetPlayer.id === clientId && targetPlayer.activeInGame !== false;
 
       document.getElementById("q-cat").textContent =
         `${active.isCustom ? "سؤال مؤلَّف — " : ""}التصنيف: ${item.cat || "عام"} — موجّه إلى: ${targetPlayer ? targetPlayer.name : "—"}`;
@@ -1499,13 +1612,34 @@
         btn.className = "opt-btn";
         btn.textContent = optText;
         btn.disabled = !canAnswer;
+
+        if (isResult) {
+          if (idx === ansIdx) btn.classList.add("correct");
+          if (typeof active.chosenIdx === "number" && idx === active.chosenIdx && active.chosenIdx !== ansIdx) {
+            btn.classList.add("wrong");
+          }
+        }
+
         btn.addEventListener("click", () => submitTargetedAnswer(room, idx, ansIdx, item.note || ""));
         optsBox.appendChild(btn);
       });
 
-      document.getElementById("feedback").textContent = canAnswer
-        ? "دورك للإجابة عن السؤال الموجّه إليك (مهلة الخمول 60 ثانية)."
-        : `بانتظار إجابة ${targetPlayer ? targetPlayer.name : "اللاعب المستهدف"}...`;
+      const verdictEl = document.getElementById("verdict-banner");
+      if (isResult) {
+        verdictEl.classList.remove("hidden");
+        const ok = Boolean(active.isCorrect);
+        verdictEl.className = `verdict-banner ${ok ? "ok" : "bad"}`;
+        verdictEl.textContent = ok
+          ? `إجابة صحيحة! أحسن ${targetPlayer ? targetPlayer.name : "اللاعب"} (+1 نقطة).`
+          : `إجابة خاطئة من ${targetPlayer ? targetPlayer.name : "اللاعب"}! الإجابة الصحيحة موضّحة باللون الأخضر.`;
+        document.getElementById("feedback").textContent =
+          `${room.lastSummary} — سيُعرض هذا التوضيح للجميع ثم ينتقل الدور تلقائيًا.`;
+      } else {
+        verdictEl.classList.add("hidden");
+        document.getElementById("feedback").textContent = canAnswer
+          ? "دورك للإجابة عن السؤال الموجّه إليك (مهلة الخمول 60 ثانية)."
+          : `بانتظار إجابة ${targetPlayer ? targetPlayer.name : "اللاعب المستهدف"}...`;
+      }
     }
 
     async function submitTargetedAnswer(room, chosenIdx, correctIdx, note) {
@@ -1517,6 +1651,9 @@
 
       const isCorrect = chosenIdx === correctIdx;
       active.answered = true;
+      active.chosenIdx = chosenIdx;
+      active.correctIdx = correctIdx;
+      active.isCorrect = isCorrect;
 
       if (isCorrect) {
         targetPlayer.score = (targetPlayer.score || 0) + 1;
@@ -1533,17 +1670,55 @@
 
       room.lastSummary = isCorrect
         ? `إجابة صحيحة (+1 نقطة لـ ${targetPlayer.name})${note ? " — " + note : ""}`
-        : `إجابة غير صحيحة من ${targetPlayer.name}${note ? " — " + note : ""}`;
+        : `إجابة خاطئة من ${targetPlayer.name}${note ? " — " + note : ""}`;
 
-      room.activeCard = null;
-      room.phase = "choose";
-      room.phaseStartedAt = Date.now();
-      advanceRoundOrTurn(room);
+      room.phase = "result";
+      room.resultShownUntil = Date.now() + RESULT_DISPLAY_MS;
 
       lastRenderedSig = "";
       await saveRoomState(room).catch(() => {});
       syncScreens(room);
     }
+
+    function applyPastedCode(raw) {
+      const digits = String(raw || "").replace(/\D/g, "").slice(0, 4);
+      const input = document.getElementById("join-code");
+      input.value = digits;
+      if (digits.length === 4) hideEntryError();
+    }
+
+    document.getElementById("join-code").addEventListener("input", (e) => {
+      applyPastedCode(e.target.value);
+    });
+
+    document.getElementById("join-code").addEventListener("paste", (e) => {
+      const text = (e.clipboardData && e.clipboardData.getData("text")) || "";
+      if (/\d/.test(text)) {
+        e.preventDefault();
+        applyPastedCode(text);
+      }
+    });
+
+    document.getElementById("paste-code-btn").addEventListener("click", async () => {
+      hideEntryError();
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          const digits = String(text || "").replace(/\D/g, "").slice(0, 4);
+          if (!digits) {
+            showEntryError("الحافظة لا تحتوي على أرقام؛ يمكنك لصق الرمز يدويًا في الحقل.");
+            return;
+          }
+          applyPastedCode(digits);
+        } else {
+          document.getElementById("join-code").focus();
+          showEntryError("اضغط مطولًا داخل حقل الرمز واختر لصق.");
+        }
+      } catch (_) {
+        document.getElementById("join-code").focus();
+        showEntryError("تعذر قراءة الحافظة تلقائيًا؛ الصق الرمز مباشرة في الحقل.");
+      }
+    });
 
     document.getElementById("swap-cards-btn").addEventListener("click", async () => {
       const myPlayer = gameRoom.players.find((p) => p.id === clientId);
@@ -1615,11 +1790,12 @@
 
       sendingInFlight = true;
       try {
+        const ansIdx = Number(document.getElementById("custom-ans").value || 0);
         const customQuestion = {
           cat: (document.getElementById("custom-cat").value || "").trim() || "تأليف اللاعب",
           q: qText,
           opts,
-          ans: Number(document.getElementById("custom-ans").value || 0),
+          ans: ansIdx,
           note: (document.getElementById("custom-note").value || "").trim()
         };
 
@@ -1629,10 +1805,15 @@
           targetId,
           qIndex: -1,
           customQuestion,
+          questionSnapshot: customQuestion,
           isCustom: true,
-          answered: false
+          answered: false,
+          chosenIdx: null,
+          correctIdx: ansIdx,
+          isCorrect: null
         };
         gameRoom.phase = "answer";
+        gameRoom.resultShownUntil = null;
         gameRoom.phaseStartedAt = Date.now();
 
         document.getElementById("custom-q-box").classList.add("hidden");
@@ -1648,10 +1829,6 @@
       }
     });
 
-    document.getElementById("join-code").addEventListener("input", (e) => {
-      e.target.value = e.target.value.replace(/\D/g, "").slice(0, 4);
-    });
-
     document.getElementById("create-room-btn").addEventListener("click", async () => {
       hideEntryError();
       const name = (document.getElementById("create-name").value || "").trim() || "اللاعب 1";
@@ -1663,6 +1840,7 @@
       gameRoom.status = "waiting";
       gameRoom.phase = "choose";
       gameRoom.phaseStartedAt = Date.now();
+      gameRoom.resultShownUntil = null;
       gameRoom.roundNumber = 1;
       gameRoom.turnsInRound = 0;
       gameRoom.turnIndex = 0;
@@ -1754,6 +1932,7 @@
       gameRoom.status = "playing";
       gameRoom.phase = "choose";
       gameRoom.phaseStartedAt = Date.now();
+      gameRoom.resultShownUntil = null;
       gameRoom.roundNumber = 1;
       gameRoom.turnsInRound = 0;
       gameRoom.turnIndex = getNextActiveTurnIndex(gameRoom, -1);
@@ -1782,10 +1961,12 @@
     });
 
     function leaveRoom() {
+      clearResultTimer();
       gameRoom.code = null;
       gameRoom.status = "entry";
       gameRoom.phase = "choose";
       gameRoom.phaseStartedAt = null;
+      gameRoom.resultShownUntil = null;
       gameRoom.roundNumber = 1;
       gameRoom.turnsInRound = 0;
       gameRoom.activeCard = null;
@@ -1802,6 +1983,7 @@
     document.getElementById("exit-game-btn").addEventListener("click", leaveRoom);
 
     async function resetSession() {
+      clearResultTimer();
       gameRoom.recentHistory = [];
       gameRoom.lastSummary = "";
       gameRoom.tiebreak = null;
@@ -1820,6 +2002,7 @@
       gameRoom.turnIndex = 0;
       gameRoom.activeCard = null;
       gameRoom.phase = "choose";
+      gameRoom.resultShownUntil = null;
       gameRoom.phaseStartedAt = Date.now();
       lastRenderedSig = "";
       document.getElementById("feedback").textContent = "بدأت جلسة جديدة من 8 جولات مع 4 بطاقات عشوائية وتبديلين لكل لاعب.";
