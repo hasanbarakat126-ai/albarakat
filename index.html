@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مسابقة البركات — بطاقات التوجيه (8 جولات + تأليف سؤال)</title>
+  <title>مسابقة البركات — بطاقات التوجيه (8 جولات + شات + ترجيح)</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -113,7 +113,7 @@
     }
 
     .welcome-subtitle {
-      max-width: 600px;
+      max-width: 620px;
       margin: 0 auto 22px;
       color: #e6fffa;
       font-size: 1.08rem;
@@ -123,7 +123,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
       gap: 10px;
-      max-width: 720px;
+      max-width: 740px;
       margin: 0 auto 26px;
     }
 
@@ -199,7 +199,8 @@
     .entry-card select,
     .target-select,
     .custom-q-box input,
-    .custom-q-box select {
+    .custom-q-box select,
+    .chat-input-row input {
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -226,7 +227,7 @@
 
     .players {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
@@ -248,6 +249,11 @@
       gap: 8px;
     }
 
+    .player-meta {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
     .player-card.active {
       border-color: var(--primary);
       background: #f0fdfa;
@@ -255,7 +261,7 @@
     }
 
     .player-card.excluded {
-      opacity: 0.72;
+      opacity: 0.78;
       background: #fef2f2;
       border-color: #fecaca;
     }
@@ -274,12 +280,19 @@
 
     .hand-box,
     .custom-q-box,
-    .winner-box {
+    .winner-box,
+    .tiebreak-box,
+    .chat-box {
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
       background: #f8fafc;
       margin-bottom: 14px;
+    }
+
+    .tiebreak-box {
+      background: #fffbeb;
+      border-color: #f59e0b;
     }
 
     .hand-grid {
@@ -378,6 +391,43 @@
       min-height: 48px;
     }
 
+    .chat-box {
+      margin-top: 14px;
+      background: #ffffff;
+    }
+
+    .chat-messages {
+      max-height: 170px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 10px 0;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .chat-msg {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.95rem;
+    }
+
+    .chat-msg strong {
+      color: var(--primary);
+      margin-left: 6px;
+    }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
     .winner-box {
       text-align: center;
       background: #f0fdfa;
@@ -455,13 +505,13 @@
       <div class="welcome-kicker">منافسة ثقافية ولغوية جماعية</div>
       <h1 class="welcome-title">مسابقة البركات</h1>
       <p class="welcome-subtitle">
-        اختر بطاقتك من بين أربع بطاقات عشوائية ووجّهها إلى منافسيك في غرف متزامنة حتى 6 لاعبين، مع سؤال تأليف لمرة واحدة وحسم الفائز بعد 8 جولات.
+        اختر بطاقتك من بين أربع بطاقات عشوائية ووجّهها إلى منافسيك في غرف متزامنة حتى 6 لاعبين، مع تبديل الكروت مرتين، وسؤال تأليف لمرة واحدة، وشات قصير، وحسم التعادل بسؤال ترجيحي بالسرعة.
       </p>
 
       <div class="welcome-features">
-        <div class="welcome-chip">حتى 6 لاعبين بمزامنة فورية</div>
-        <div class="welcome-chip">4 بطاقات وتوجيه مباشر</div>
-        <div class="welcome-chip">8 جولات وإعلان الفائز</div>
+        <div class="welcome-chip">حتى 6 لاعبين + شات قصير</div>
+        <div class="welcome-chip">4 بطاقات + تبديل مرتين</div>
+        <div class="welcome-chip">8 جولات + ترجيح بالسرعة</div>
         <div class="welcome-chip">سؤال مؤلف لمرة واحدة</div>
       </div>
 
@@ -475,7 +525,7 @@
 
     <div id="entry-screen" class="entry-screen hidden">
       <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
-      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — اضغط على البطاقة مباشرة لتوجيهها، 8 جولات لإعلان الفائز، وسؤال اختياري يؤلفه اللاعب مرة واحدة.</div>
+      <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — اضغط على البطاقة مباشرة لتوجيهها، 8 جولات لإعلان الفائز، وسؤال ترجيحي بالسرعة عند التعادل.</div>
 
       <div class="entry-grid">
         <div class="entry-card">
@@ -522,7 +572,8 @@
 
         <div class="target-row">
           <label for="target-player-select"><strong>توجيه السؤال إلى:</strong></label>
-          <select id="target-player-select" class="target-select" style="max-width:260px;"></select>
+          <select id="target-player-select" class="target-select" style="max-width:240px;"></select>
+          <button id="swap-cards-btn" class="btn" type="button">تبديل الكروت (2)</button>
           <button id="toggle-custom-btn" class="btn" type="button">تأليف سؤال (مرة واحدة)</button>
         </div>
 
@@ -555,14 +606,33 @@
         <div id="q-opts" class="opts"></div>
       </div>
 
+      <div id="tiebreak-box" class="tiebreak-box hidden">
+        <div class="badge warn" style="margin-bottom:8px;">سؤال ترجيحي لكسر التعادل (الصحة + السرعة)</div>
+        <div id="tb-participants" style="font-size:0.95rem;color:var(--muted);margin-bottom:8px;"></div>
+        <div id="tb-q-text" class="q-text">جارٍ تجهيز السؤال الترجيحي...</div>
+        <div id="tb-opts" class="opts"></div>
+        <div id="tb-status" style="margin-top:10px;font-size:0.95rem;font-weight:700;color:var(--primary-dark);"></div>
+      </div>
+
       <div id="winner-box" class="winner-box hidden">
-        <h2 style="margin:0 0 6px;">انتهت الجولات الثماني!</h2>
+        <h2 style="margin:0 0 6px;">انتهت الجولات الثمانية!</h2>
         <div id="winner-headline" style="font-size:1.3rem;font-weight:700;color:var(--primary);"></div>
         <ul id="leaderboard" class="leaderboard"></ul>
         <button id="play-again-btn" class="btn primary" type="button">بدء جولة جديدة (8 جولات)</button>
       </div>
 
       <div id="feedback" class="feedback">اضغط على أي بطاقة من بطاقاتك الأربع لتوجيهها مباشرة إلى اللاعب المحدد.</div>
+
+      <div class="chat-box">
+        <strong>شات اللاعبين (عبارات قصيرة)</strong>
+        <div id="chat-messages" class="chat-messages">
+          <div style="color:var(--muted);font-size:0.9rem;">لا توجد رسائل بعد.</div>
+        </div>
+        <div class="chat-input-row">
+          <input id="chat-input" type="text" maxlength="100" placeholder="اكتب عبارة قصيرة..." />
+          <button id="chat-send-btn" class="btn primary" type="button">إرسال</button>
+        </div>
+      </div>
 
       <div class="controls">
         <button id="reset-btn" class="btn" type="button">إعادة ضبط الجلسة</button>
@@ -597,9 +667,11 @@
     const MAX_PLAYERS = 6;
     const HAND_SIZE = 4;
     const TOTAL_ROUNDS = 8;
+    const MAX_SWAPS = 2;
     const IDLE_TIMEOUT_MS = 60000;
     const RECENT_COOLDOWN_RATIO = 0.4;
     const RECENT_COOLDOWN_CAP = 100;
+    const MAX_CHAT_MESSAGES = 30;
     const STORAGE_PREFIX = "barakat_cards4_";
 
     const clientId = sessionStorage.getItem("barakat_client_id") || (() => {
@@ -617,13 +689,15 @@
     const gameRoom = {
       code: null,
       requiredPlayers: 6,
-      status: "entry",
+      status: "entry", // "entry" | "waiting" | "playing" | "tiebreak" | "finished"
       phase: "choose",
       phaseStartedAt: null,
       roundNumber: 1,
       turnsInRound: 0,
       turnIndex: 0,
       activeCard: null,
+      tiebreak: null, // { qIndex, participantIds, startedAt, answers: { [id]: { correct, elapsedMs } }, winnerId }
+      chatMessages: [], // { id, name, text, at }
       questions: [],
       recentHistory: [],
       lastSummary: "",
@@ -655,13 +729,20 @@
     }
 
     function normalizePlayers(players) {
-      return (Array.isArray(players) ? players : []).map((p) => ({
-        ...p,
-        score: Number(p.score) || 0,
-        activeInGame: p.activeInGame !== false,
-        customUsed: Boolean(p.customUsed),
-        hand: Array.isArray(p.hand) ? p.hand : []
-      }));
+      return (Array.isArray(players) ? players : []).map((p) => {
+        const idleCount = Number(p.idleCount) || 0;
+        const swapsLeft = typeof p.swapsLeft === "number" ? Math.max(0, Math.min(MAX_SWAPS, p.swapsLeft)) : MAX_SWAPS;
+        return {
+          ...p,
+          score: Number(p.score) || 0,
+          activeInGame: p.activeInGame !== false,
+          customUsed: Boolean(p.customUsed),
+          idleCount,
+          rejoinUsed: Boolean(p.rejoinUsed || idleCount >= 2),
+          swapsLeft,
+          hand: Array.isArray(p.hand) ? p.hand : []
+        };
+      });
     }
 
     function getActiveIndices(players) {
@@ -691,6 +772,9 @@
       });
       if (gameRoom.activeCard && typeof gameRoom.activeCard.qIndex === "number") {
         used.add(gameRoom.activeCard.qIndex);
+      }
+      if (gameRoom.tiebreak && typeof gameRoom.tiebreak.qIndex === "number") {
+        used.add(gameRoom.tiebreak.qIndex);
       }
       return used;
     }
@@ -769,6 +853,8 @@
         turnsInRound: room.turnsInRound || 0,
         turnIndex: room.turnIndex,
         activeCard: room.activeCard,
+        tiebreak: room.tiebreak || null,
+        chatMessages: Array.isArray(room.chatMessages) ? room.chatMessages.slice(-MAX_CHAT_MESSAGES) : [],
         recentHistory: Array.isArray(room.recentHistory) ? room.recentHistory : [],
         lastSummary: room.lastSummary || "",
         players: normalizePlayers(room.players),
@@ -842,13 +928,38 @@
       else badge.classList.remove("warn");
     }
 
+    function startTiebreakOrFinish(room) {
+      const sorted = [...room.players].sort((a, b) => (b.score || 0) - (a.score || 0));
+      if (!sorted.length) {
+        room.status = "finished";
+        return;
+      }
+      const topScore = sorted[0].score || 0;
+      const tied = sorted.filter((p) => (p.score || 0) === topScore);
+      if (tied.length > 1) {
+        room.status = "tiebreak";
+        room.activeCard = null;
+        room.tiebreak = {
+          qIndex: drawUniqueQuestionIndex(),
+          participantIds: tied.map((p) => p.id),
+          startedAt: Date.now(),
+          answers: {},
+          winnerId: null
+        };
+        room.lastSummary = "تعادل في الصدارة — بدأ السؤال الترجيحي لكسر التعادل!";
+      } else {
+        room.status = "finished";
+        room.tiebreak = null;
+      }
+    }
+
     function advanceRoundOrTurn(room) {
       const activeCount = Math.max(1, getActiveIndices(room.players).length);
       room.turnsInRound = (room.turnsInRound || 0) + 1;
       if (room.turnsInRound >= activeCount) {
         room.turnsInRound = 0;
         if ((room.roundNumber || 1) >= TOTAL_ROUNDS) {
-          room.status = "finished";
+          startTiebreakOrFinish(room);
           return;
         }
         room.roundNumber = (room.roundNumber || 1) + 1;
@@ -860,14 +971,19 @@
       if (idleActionInFlight || room.status !== "playing" || !room.players.length) return;
       idleActionInFlight = true;
       try {
-        const currentPlayer = room.players[room.turnIndex % room.players.length];
-        if (room.phase === "answer" && room.activeCard) {
-          const target = room.players.find((p) => p.id === room.activeCard.targetId);
-          if (target) target.activeInGame = false;
-          room.lastSummary = `استُبعد ${target ? target.name : "اللاعب"} من اللعب للخمول (وبقي في الغرفة)`;
-        } else {
-          if (currentPlayer) currentPlayer.activeInGame = false;
-          room.lastSummary = `استُبعد ${currentPlayer ? currentPlayer.name : "اللاعب"} من اللعب للخمول (وبقي في الغرفة)`;
+        const offender = (room.phase === "answer" && room.activeCard)
+          ? room.players.find((p) => p.id === room.activeCard.targetId)
+          : room.players[room.turnIndex % room.players.length];
+
+        if (offender) {
+          offender.idleCount = (offender.idleCount || 0) + 1;
+          offender.activeInGame = false;
+          if (offender.idleCount >= 2) {
+            offender.rejoinUsed = true;
+            room.lastSummary = `خمل ${offender.name} مرة ثانية فاستُبعد نهائيًا من هذه الجلسة`;
+          } else {
+            room.lastSummary = `استُبعد ${offender.name} للخمول (تُتاح له العودة مرة واحدة فقط)`;
+          }
         }
 
         room.activeCard = null;
@@ -910,6 +1026,7 @@
           if (!remote) return;
 
           const normalized = normalizePlayers(remote.players);
+          const remoteChat = Array.isArray(remote.chatMessages) ? remote.chatMessages : [];
           const sig = JSON.stringify({
             status: remote.status,
             phase: remote.phase,
@@ -917,8 +1034,19 @@
             turnsInRound: remote.turnsInRound,
             turnIndex: remote.turnIndex,
             activeCard: remote.activeCard,
+            tiebreak: remote.tiebreak || null,
+            chatLen: remoteChat.length,
+            lastChatId: remoteChat.length ? remoteChat[remoteChat.length - 1].id : "",
             lastSummary: remote.lastSummary || "",
-            players: normalized.map((p) => ({ id: p.id, score: p.score, activeInGame: p.activeInGame, customUsed: p.customUsed }))
+            players: normalized.map((p) => ({
+              id: p.id,
+              score: p.score,
+              activeInGame: p.activeInGame,
+              idleCount: p.idleCount,
+              rejoinUsed: p.rejoinUsed,
+              swapsLeft: p.swapsLeft,
+              customUsed: p.customUsed
+            }))
           });
 
           Object.assign(gameRoom, {
@@ -930,6 +1058,8 @@
             turnsInRound: remote.turnsInRound ?? gameRoom.turnsInRound,
             turnIndex: remote.turnIndex ?? gameRoom.turnIndex,
             activeCard: remote.activeCard ?? null,
+            tiebreak: remote.tiebreak ?? null,
+            chatMessages: remoteChat,
             recentHistory: Array.isArray(remote.recentHistory) ? remote.recentHistory : gameRoom.recentHistory,
             lastSummary: remote.lastSummary ?? gameRoom.lastSummary,
             players: normalized.length ? normalized : gameRoom.players
@@ -954,19 +1084,137 @@
       document.getElementById("entry-error").classList.add("hidden");
     }
 
+    function renderChat(room) {
+      const box = document.getElementById("chat-messages");
+      const msgs = Array.isArray(room.chatMessages) ? room.chatMessages : [];
+      if (!msgs.length) {
+        box.innerHTML = `<div style="color:var(--muted);font-size:0.9rem;">لا توجد رسائل بعد.</div>`;
+        return;
+      }
+      box.innerHTML = msgs.map((m) => `
+        <div class="chat-msg">
+          <strong>${escapeHtml(m.name)}:</strong>
+          <span>${escapeHtml(m.text)}</span>
+        </div>
+      `).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderTiebreak(room) {
+      const tb = room.tiebreak;
+      if (!tb) return;
+
+      const q = room.questions[tb.qIndex % Math.max(1, room.questions.length)] || {};
+      const opts = q.opts || q.options || [];
+      const ansIdx = typeof q.ans === "number" ? q.ans : 0;
+      const participants = room.players.filter((p) => tb.participantIds.includes(p.id));
+      const isParticipant = tb.participantIds.includes(clientId);
+      const myAnswer = tb.answers && tb.answers[clientId];
+
+      document.getElementById("tb-participants").textContent =
+        `المتعادلون: ${participants.map((p) => p.name).join(" و ")}`;
+      document.getElementById("tb-q-text").textContent = q.q || q.question || "";
+
+      const optsBox = document.getElementById("tb-opts");
+      optsBox.replaceChildren();
+      opts.forEach((optText, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "opt-btn";
+        btn.textContent = optText;
+        btn.disabled = !isParticipant || Boolean(myAnswer);
+        btn.addEventListener("click", () => submitTiebreakAnswer(room, idx, ansIdx));
+        optsBox.appendChild(btn);
+      });
+
+      const answeredCount = Object.keys(tb.answers || {}).length;
+      if (myAnswer) {
+        document.getElementById("tb-status").textContent =
+          `تم تسجيل إجابتك خلال ${(myAnswer.elapsedMs / 1000).toFixed(2)} ثانية (${myAnswer.correct ? "صحيحة" : "غير صحيحة"}). بانتظار البقية (${answeredCount}/${participants.length}).`;
+      } else {
+        document.getElementById("tb-status").textContent = isParticipant
+          ? "أجب بسرعة ودقة لحسم الفوز!"
+          : `بانتظار إجابة المتعادلين (${answeredCount}/${participants.length})...`;
+      }
+    }
+
+    async function submitTiebreakAnswer(room, chosenIdx, correctIdx) {
+      const tb = room.tiebreak;
+      if (!tb) return;
+      if (!tb.answers) tb.answers = {};
+      if (tb.answers[clientId]) return;
+
+      const elapsedMs = Math.max(1, Date.now() - (tb.startedAt || Date.now()));
+      const correct = chosenIdx === correctIdx;
+      tb.answers[clientId] = { correct, elapsedMs };
+
+      // إذا أجاب جميع المتعادلين، نحسم الفائز بالصحة ثم الأسرع
+      const allAnswered = tb.participantIds.every((id) => Boolean(tb.answers[id]));
+      if (allAnswered) {
+        const correctEntries = tb.participantIds
+          .map((id) => ({ id, ...tb.answers[id] }))
+          .filter((e) => e.correct)
+          .sort((a, b) => a.elapsedMs - b.elapsedMs);
+
+        if (correctEntries.length > 0) {
+          tb.winnerId = correctEntries[0].id;
+          const winPlayer = room.players.find((p) => p.id === tb.winnerId);
+          room.lastSummary = `حُسم التعادل لصالح ${winPlayer ? winPlayer.name : "الفائز"} بإجابة صحيحة في ${(correctEntries[0].elapsedMs / 1000).toFixed(2)} ثانية!`;
+          room.status = "finished";
+        } else {
+          // إن أخطأ الجميع نطرح سؤال ترجيحي جديد
+          room.tiebreak = {
+            qIndex: drawUniqueQuestionIndex(),
+            participantIds: [...tb.participantIds],
+            startedAt: Date.now(),
+            answers: {},
+            winnerId: null
+          };
+          room.lastSummary = "أخطأ الجميع في الترجيحي — تم طرح سؤال ترجيحي جديد!";
+        }
+      }
+
+      lastRenderedSig = "";
+      await saveRoomState(room).catch(() => {});
+      syncScreens(room);
+    }
+
     function renderWinnerScreen(room) {
       const sorted = [...room.players].sort((a, b) => (b.score || 0) - (a.score || 0));
-      const topScore = sorted.length ? (sorted[0].score || 0) : 0;
-      const winners = sorted.filter((p) => (p.score || 0) === topScore);
-      const headline = winners.length > 1
-        ? `تعادل في الصدارة: ${winners.map((w) => w.name).join(" و ")} (${topScore} نقطة)`
-        : `الفائز: ${winners[0] ? winners[0].name : "—"} (${topScore} نقطة)`;
+      let winnerName = sorted[0] ? sorted[0].name : "—";
+      let headline = "";
+
+      if (room.tiebreak && room.tiebreak.winnerId) {
+        const tbWinner = room.players.find((p) => p.id === room.tiebreak.winnerId);
+        const tbData = room.tiebreak.answers && room.tiebreak.answers[room.tiebreak.winnerId];
+        if (tbWinner) {
+          winnerName = tbWinner.name;
+          const sec = tbData ? (tbData.elapsedMs / 1000).toFixed(2) : "";
+          headline = `الفائز بالسؤال الترجيحي: ${winnerName} (${tbWinner.score || 0} نقطة${sec ? ` — الزمن: ${sec} ث` : ""})`;
+        }
+      }
+
+      if (!headline) {
+        const topScore = sorted.length ? (sorted[0].score || 0) : 0;
+        const winners = sorted.filter((p) => (p.score || 0) === topScore);
+        headline = winners.length > 1
+          ? `تعادل في الصدارة: ${winners.map((w) => w.name).join(" و ")} (${topScore} نقطة)`
+          : `الفائز: ${winners[0] ? winners[0].name : "—"} (${topScore} نقطة)`;
+      }
 
       document.getElementById("winner-headline").textContent = headline;
       const list = document.getElementById("leaderboard");
       list.innerHTML = sorted.map((p, idx) => `
         <li>
-          <span>${idx + 1}. ${p.name} ${p.activeInGame === false ? "(مستبعد)" : ""}</span>
+          <span>${idx + 1}. ${escapeHtml(p.name)} ${p.activeInGame === false ? "(مستبعد)" : ""}</span>
           <span>${p.score || 0} نقطة</span>
         </li>
       `).join("");
@@ -1023,6 +1271,18 @@
         document.getElementById("lobby-status").innerHTML =
           `<strong>بانتظار اكتمال اللاعبين (${count} / ${needed})</strong><br/>رمز الغرفة: <strong style="letter-spacing:3px;">${room.code}</strong>`;
         turnLabel.textContent = `انتظار (${count}/${needed})`;
+      } else if (room.status === "tiebreak") {
+        stopIdleWatcher();
+        document.getElementById("idle-badge").classList.add("hidden");
+        lobbyBox.classList.add("hidden");
+        gameArea.classList.remove("hidden");
+        document.getElementById("hand-box").classList.add("hidden");
+        document.getElementById("question-box").classList.add("hidden");
+        document.getElementById("winner-box").classList.add("hidden");
+        document.getElementById("tiebreak-box").classList.remove("hidden");
+        turnLabel.textContent = "سؤال ترجيحي";
+        renderTiebreak(room);
+        renderChat(room);
       } else if (room.status === "finished") {
         stopIdleWatcher();
         document.getElementById("idle-badge").classList.add("hidden");
@@ -1030,9 +1290,11 @@
         gameArea.classList.remove("hidden");
         document.getElementById("hand-box").classList.add("hidden");
         document.getElementById("question-box").classList.add("hidden");
+        document.getElementById("tiebreak-box").classList.add("hidden");
         document.getElementById("winner-box").classList.remove("hidden");
         turnLabel.textContent = "انتهت الجولات (8/8)";
         renderWinnerScreen(room);
+        renderChat(room);
       } else {
         room.status = "playing";
         if (!room.phaseStartedAt) room.phaseStartedAt = Date.now();
@@ -1045,6 +1307,7 @@
         lobbyBox.classList.add("hidden");
         gameArea.classList.remove("hidden");
         document.getElementById("winner-box").classList.add("hidden");
+        document.getElementById("tiebreak-box").classList.add("hidden");
         startIdleWatcher();
         renderIdleBadge();
 
@@ -1059,7 +1322,7 @@
           document.getElementById("hand-box").classList.add("hidden");
           document.getElementById("question-box").classList.add("hidden");
           document.getElementById("feedback").textContent =
-            "تم استبعاد جميع اللاعبين للخمول؛ اضغط «إعادة للعب» على أي لاعب لاستئناف الجولة.";
+            "تم استبعاد جميع اللاعبين للخمول؛ أعد لاعبًا إن لم يستنفد فرصة العودة، أو أعد ضبط الجلسة.";
         } else if (room.phase === "choose") {
           turnLabel.textContent = `الدور: ${current ? current.name : "—"}`;
           document.getElementById("hand-box").classList.remove("hidden");
@@ -1075,6 +1338,7 @@
           document.getElementById("question-box").classList.remove("hidden");
           renderActiveQuestion(room);
         }
+        renderChat(room);
       }
 
       renderPlayers(room);
@@ -1085,13 +1349,20 @@
       bar.innerHTML = room.players.map((p, idx) => {
         const excluded = p.activeInGame === false;
         const isTurn = room.status === "playing" && !excluded && idx === room.turnIndex;
+        const permanentlyOut = excluded && (p.idleCount >= 2 || p.rejoinUsed);
+        const statusText = permanentlyOut
+          ? "(مستبعد نهائيًا)"
+          : excluded
+            ? "(خامل — عودة مرة واحدة)"
+            : "";
         return `
           <div class="player-card ${isTurn ? "active" : ""} ${excluded ? "excluded" : ""}">
             <div class="player-row">
-              <span>${p.name} ${excluded ? "(مستبعد)" : ""}</span>
+              <span>${escapeHtml(p.name)}</span>
               <strong>${p.score} نقطة</strong>
             </div>
-            ${excluded ? `<button class="mini-btn" type="button" data-rejoin-id="${p.id}">إعادة للعب</button>` : ""}
+            <div class="player-meta">تبديلات متبقية: ${p.swapsLeft ?? MAX_SWAPS} ${statusText}</div>
+            ${excluded && !permanentlyOut ? `<button class="mini-btn" type="button" data-rejoin-id="${p.id}">إعادة للعب (مرة واحدة)</button>` : ""}
           </div>
         `;
       }).join("");
@@ -1100,10 +1371,11 @@
         btn.addEventListener("click", async () => {
           const pid = btn.getAttribute("data-rejoin-id");
           const player = gameRoom.players.find((p) => p.id === pid);
-          if (!player) return;
+          if (!player || player.idleCount >= 2 || player.rejoinUsed) return;
           player.activeInGame = true;
+          player.rejoinUsed = true;
           gameRoom.phaseStartedAt = Date.now();
-          gameRoom.lastSummary = `عاد ${player.name} إلى اللعب`;
+          gameRoom.lastSummary = `عاد ${player.name} إلى اللعب (استنفد فرصة العودة الوحيدة)`;
           lastRenderedSig = "";
           await saveRoomState(gameRoom).catch(() => {});
           syncScreens(gameRoom);
@@ -1147,12 +1419,17 @@
         card.disabled = !isMyTurn || targets.length === 0 || sendingInFlight;
         const qText = q.q || q.question || "سؤال";
         card.innerHTML = `
-          <span class="cat">بطاقة ${idx + 1} — ${q.cat || "عام"}</span>
-          <strong>${qText.slice(0, 80)}${qText.length > 80 ? "..." : ""}</strong>
+          <span class="cat">بطاقة ${idx + 1} — ${escapeHtml(q.cat || "عام")}</span>
+          <strong>${escapeHtml(qText.slice(0, 80))}${qText.length > 80 ? "..." : ""}</strong>
         `;
         card.addEventListener("click", () => sendCardDirectly(idx));
         grid.appendChild(card);
       });
+
+      const swapBtn = document.getElementById("swap-cards-btn");
+      const swapsLeft = myPlayer ? (myPlayer.swapsLeft ?? MAX_SWAPS) : 0;
+      swapBtn.disabled = !isMyTurn || swapsLeft <= 0;
+      swapBtn.textContent = `تبديل الكروت (${swapsLeft})`;
 
       const toggleCustomBtn = document.getElementById("toggle-custom-btn");
       const customBox = document.getElementById("custom-q-box");
@@ -1268,6 +1545,53 @@
       syncScreens(room);
     }
 
+    document.getElementById("swap-cards-btn").addEventListener("click", async () => {
+      const myPlayer = gameRoom.players.find((p) => p.id === clientId);
+      const currentPlayer = gameRoom.players[gameRoom.turnIndex % Math.max(1, gameRoom.players.length)];
+      if (!myPlayer || !currentPlayer || currentPlayer.id !== myPlayer.id) return;
+      if ((myPlayer.swapsLeft ?? MAX_SWAPS) <= 0) return;
+
+      const oldHand = [...(myPlayer.hand || [])];
+      const newHand = [];
+      for (let i = 0; i < HAND_SIZE; i++) {
+        newHand.push(drawUniqueQuestionIndex([...oldHand, ...newHand]));
+      }
+      myPlayer.hand = newHand;
+      myPlayer.swapsLeft = Math.max(0, (myPlayer.swapsLeft ?? MAX_SWAPS) - 1);
+      gameRoom.phaseStartedAt = Date.now();
+      gameRoom.lastSummary = `بدّل ${myPlayer.name} بطاقاته الأربع (متبقٍ ${myPlayer.swapsLeft})`;
+
+      lastRenderedSig = "";
+      await saveRoomState(gameRoom).catch(() => {});
+      syncScreens(gameRoom);
+    });
+
+    async function sendChatMessage() {
+      const input = document.getElementById("chat-input");
+      const text = (input.value || "").trim().slice(0, 100);
+      if (!text || !gameRoom.code) return;
+
+      const me = gameRoom.players.find((p) => p.id === clientId);
+      const name = me ? me.name : "لاعب";
+      if (!Array.isArray(gameRoom.chatMessages)) gameRoom.chatMessages = [];
+      gameRoom.chatMessages.push({
+        id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name,
+        text,
+        at: Date.now()
+      });
+      gameRoom.chatMessages = gameRoom.chatMessages.slice(-MAX_CHAT_MESSAGES);
+      input.value = "";
+      lastRenderedSig = "";
+      renderChat(gameRoom);
+      await saveRoomState(gameRoom).catch(() => {});
+    }
+
+    document.getElementById("chat-send-btn").addEventListener("click", sendChatMessage);
+    document.getElementById("chat-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendChatMessage();
+    });
+
     document.getElementById("toggle-custom-btn").addEventListener("click", () => {
       const myPlayer = gameRoom.players.find((p) => p.id === clientId);
       if (!myPlayer || myPlayer.customUsed) return;
@@ -1343,9 +1667,21 @@
       gameRoom.turnsInRound = 0;
       gameRoom.turnIndex = 0;
       gameRoom.activeCard = null;
+      gameRoom.tiebreak = null;
+      gameRoom.chatMessages = [];
       gameRoom.recentHistory = [];
       gameRoom.lastSummary = "";
-      gameRoom.players = [{ id: clientId, name, score: 0, activeInGame: true, customUsed: false, hand: drawHand(HAND_SIZE) }];
+      gameRoom.players = [{
+        id: clientId,
+        name,
+        score: 0,
+        activeInGame: true,
+        customUsed: false,
+        idleCount: 0,
+        rejoinUsed: false,
+        swapsLeft: MAX_SWAPS,
+        hand: drawHand(HAND_SIZE)
+      }];
 
       try {
         await saveRoomState(gameRoom);
@@ -1376,13 +1712,26 @@
         Object.assign(gameRoom, saved);
         gameRoom.requiredPlayers = Math.min(MAX_PLAYERS, Number(saved.requiredPlayers) || 6);
         gameRoom.players = normalizePlayers(saved.players);
+        gameRoom.chatMessages = Array.isArray(saved.chatMessages) ? saved.chatMessages : [];
         if (!Array.isArray(gameRoom.recentHistory)) gameRoom.recentHistory = [];
 
         const existing = gameRoom.players.find((p) => p.id === clientId);
         if (existing) {
-          existing.activeInGame = true;
+          if (existing.idleCount < 2 && !existing.rejoinUsed) {
+            existing.activeInGame = true;
+          }
         } else if (gameRoom.players.length < gameRoom.requiredPlayers) {
-          gameRoom.players.push({ id: clientId, name, score: 0, activeInGame: true, customUsed: false, hand: drawHand(HAND_SIZE) });
+          gameRoom.players.push({
+            id: clientId,
+            name,
+            score: 0,
+            activeInGame: true,
+            customUsed: false,
+            idleCount: 0,
+            rejoinUsed: false,
+            swapsLeft: MAX_SWAPS,
+            hand: drawHand(HAND_SIZE)
+          });
         }
 
         if (gameRoom.players.length >= gameRoom.requiredPlayers && gameRoom.status === "waiting") {
@@ -1422,6 +1771,9 @@
         score: 0,
         activeInGame: true,
         customUsed: false,
+        idleCount: 0,
+        rejoinUsed: false,
+        swapsLeft: MAX_SWAPS,
         hand: drawHand(HAND_SIZE)
       });
       lastRenderedSig = "";
@@ -1437,6 +1789,8 @@
       gameRoom.roundNumber = 1;
       gameRoom.turnsInRound = 0;
       gameRoom.activeCard = null;
+      gameRoom.tiebreak = null;
+      gameRoom.chatMessages = [];
       gameRoom.players = [];
       gameRoom.lastSummary = "";
       lastRenderedSig = "";
@@ -1450,10 +1804,14 @@
     async function resetSession() {
       gameRoom.recentHistory = [];
       gameRoom.lastSummary = "";
+      gameRoom.tiebreak = null;
       gameRoom.players.forEach((p) => {
         p.score = 0;
         p.activeInGame = true;
         p.customUsed = false;
+        p.idleCount = 0;
+        p.rejoinUsed = false;
+        p.swapsLeft = MAX_SWAPS;
         p.hand = drawHand(HAND_SIZE);
       });
       gameRoom.status = "playing";
@@ -1464,7 +1822,7 @@
       gameRoom.phase = "choose";
       gameRoom.phaseStartedAt = Date.now();
       lastRenderedSig = "";
-      document.getElementById("feedback").textContent = "بدأت جلسة جديدة من 8 جولات مع 4 بطاقات عشوائية لكل لاعب.";
+      document.getElementById("feedback").textContent = "بدأت جلسة جديدة من 8 جولات مع 4 بطاقات عشوائية وتبديلين لكل لاعب.";
       await saveRoomState(gameRoom).catch(() => {});
       syncScreens(gameRoom);
     }
