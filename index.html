@@ -11,6 +11,8 @@
       --ink: #0f172a;
       --muted: #475569;
       --primary: #0f766e;
+      --primary-dark: #115e59;
+      --accent: #d97706;
       --ok: #16a34a;
       --warn: #f59e0b;
       --danger: #dc2626;
@@ -22,7 +24,10 @@
     body {
       margin: 0;
       padding: 16px;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at top right, rgba(15, 118, 110, 0.12), transparent 45%),
+        radial-gradient(circle at bottom left, rgba(217, 119, 6, 0.08), transparent 45%),
+        var(--bg);
       color: var(--ink);
       font-family: "Traditional Arabic", "Segoe UI", Tahoma, sans-serif;
       font-size: 19px;
@@ -34,9 +39,9 @@
       margin: 0 auto;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
 
     .top-bar {
@@ -47,7 +52,7 @@
       gap: 10px;
       border-bottom: 1px solid var(--border);
       padding-bottom: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
 
     .top-badges {
@@ -72,6 +77,97 @@
       background: #fffbeb;
       color: #92400e;
       border-color: #fde68a;
+    }
+
+    .welcome-screen {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #99f6e4;
+      border-radius: 18px;
+      padding: 34px 24px;
+      background: linear-gradient(145deg, #0f766e 0%, #115e59 58%, #134e4a 100%);
+      color: #ffffff;
+      text-align: center;
+      box-shadow: 0 14px 30px rgba(15, 118, 110, 0.22);
+      margin-bottom: 8px;
+    }
+
+    .welcome-kicker {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fef3c7;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .welcome-title {
+      margin: 0 0 10px;
+      font-size: 2.4rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    }
+
+    .welcome-subtitle {
+      max-width: 600px;
+      margin: 0 auto 22px;
+      color: #e6fffa;
+      font-size: 1.08rem;
+    }
+
+    .welcome-features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      max-width: 720px;
+      margin: 0 auto 26px;
+    }
+
+    .welcome-chip {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: #f0fdfa;
+    }
+
+    .start-game-btn {
+      padding: 14px 38px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 14px;
+      background: #f59e0b;
+      color: #0f172a;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(245, 158, 11, 0.35);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .start-game-btn:hover {
+      background: #fbbf24;
+      transform: translateY(-2px);
+    }
+
+    .welcome-footer {
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 1rem;
+      color: #f0fdfa;
+    }
+
+    .welcome-footer a {
+      color: #fde68a;
+      font-weight: 700;
+      text-decoration: none;
+      border-bottom: 1px dashed #fde68a;
     }
 
     .entry-screen {
@@ -351,11 +447,33 @@
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <span id="idle-badge" class="badge hidden">خمول: 60 ث</span>
-        <div id="turn-label" class="badge">واجهة الغرف</div>
+        <div id="turn-label" class="badge">واجهة البداية</div>
       </div>
     </div>
 
-    <div id="entry-screen" class="entry-screen">
+    <section id="welcome-screen" class="welcome-screen">
+      <div class="welcome-kicker">منافسة ثقافية ولغوية جماعية</div>
+      <h1 class="welcome-title">مسابقة البركات</h1>
+      <p class="welcome-subtitle">
+        اختر بطاقتك من بين أربع بطاقات عشوائية ووجّهها إلى منافسيك في غرف متزامنة حتى 6 لاعبين، مع سؤال تأليف لمرة واحدة وحسم الفائز بعد 8 جولات.
+      </p>
+
+      <div class="welcome-features">
+        <div class="welcome-chip">حتى 6 لاعبين بمزامنة فورية</div>
+        <div class="welcome-chip">4 بطاقات وتوجيه مباشر</div>
+        <div class="welcome-chip">8 جولات وإعلان الفائز</div>
+        <div class="welcome-chip">سؤال مؤلف لمرة واحدة</div>
+      </div>
+
+      <button id="start-game-btn" class="start-game-btn" type="button">بدء اللعبة</button>
+
+      <div class="welcome-footer">
+        للملاحظات يرجى التواصل على البريد الإلكتروني:
+        <a href="mailto:hasanbarakat126@gmail.com">hasanbarakat126@gmail.com</a>
+      </div>
+    </section>
+
+    <div id="entry-screen" class="entry-screen hidden">
       <h2 style="margin:0 0 6px;">اختر طريقة الدخول</h2>
       <div style="color:var(--muted);font-size:0.95rem;">رمز الغرفة 4 أرقام — اضغط على البطاقة مباشرة لتوجيهها، 8 جولات لإعلان الفائز، وسؤال اختياري يؤلفه اللاعب مرة واحدة.</div>
 
@@ -474,6 +592,7 @@
     let lastRenderedSig = "";
     let idleActionInFlight = false;
     let sendingInFlight = false;
+    let enteredLobbyFlow = false;
 
     const gameRoom = {
       code: null,
@@ -484,11 +603,11 @@
       roundNumber: 1,
       turnsInRound: 0,
       turnIndex: 0,
-      activeCard: null, // { ownerId, targetId, qIndex, customQuestion, answered, isCustom }
+      activeCard: null,
       questions: [],
       recentHistory: [],
       lastSummary: "",
-      players: [] // { id, name, score, activeInGame, customUsed, hand: [qIndex, ...] }
+      players: []
     };
 
     function isCloudEnabled() {
@@ -834,6 +953,7 @@
     }
 
     function syncScreens(room) {
+      const welcomeScreen = document.getElementById("welcome-screen");
       const entryScreen = document.getElementById("entry-screen");
       const lobbyBox = document.getElementById("lobby-box");
       const playersBar = document.getElementById("players-bar");
@@ -845,17 +965,26 @@
       if (!room.code || room.status === "entry") {
         stopPolling();
         stopIdleWatcher();
-        entryScreen.classList.remove("hidden");
         lobbyBox.classList.add("hidden");
         playersBar.classList.add("hidden");
         gameArea.classList.add("hidden");
         roomBadge.classList.add("hidden");
         roundBadge.classList.add("hidden");
         document.getElementById("idle-badge").classList.add("hidden");
-        turnLabel.textContent = "واجهة الغرف";
+
+        if (!enteredLobbyFlow) {
+          welcomeScreen.classList.remove("hidden");
+          entryScreen.classList.add("hidden");
+          turnLabel.textContent = "واجهة البداية";
+        } else {
+          welcomeScreen.classList.add("hidden");
+          entryScreen.classList.remove("hidden");
+          turnLabel.textContent = "واجهة الغرف";
+        }
         return;
       }
 
+      welcomeScreen.classList.add("hidden");
       entryScreen.classList.add("hidden");
       playersBar.classList.remove("hidden");
       roomBadge.classList.remove("hidden");
@@ -1119,6 +1248,11 @@
       syncScreens(room);
     }
 
+    document.getElementById("start-game-btn").addEventListener("click", () => {
+      enteredLobbyFlow = true;
+      syncScreens(gameRoom);
+    });
+
     document.getElementById("toggle-custom-btn").addEventListener("click", () => {
       const myPlayer = gameRoom.players.find((p) => p.id === clientId);
       if (!myPlayer || myPlayer.customUsed) return;
@@ -1236,107 +1370,4 @@
           gameRoom.players.push({ id: clientId, name, score: 0, activeInGame: true, customUsed: false, hand: drawHand(HAND_SIZE) });
         }
 
-        if (gameRoom.players.length >= gameRoom.requiredPlayers && gameRoom.status === "waiting") {
-          gameRoom.status = "playing";
-          gameRoom.phaseStartedAt = Date.now();
-        }
-
-        await saveRoomState(gameRoom);
-        lastRenderedSig = "";
-        syncScreens(gameRoom);
-        startPolling(code);
-      } catch (err) {
-        showEntryError(err.message || "تعذر الدخول إلى الغرفة.");
-      }
-    });
-
-    document.getElementById("start-now-btn").addEventListener("click", async () => {
-      if (gameRoom.players.length < 1) return;
-      ensurePlayersHands();
-      gameRoom.status = "playing";
-      gameRoom.phase = "choose";
-      gameRoom.phaseStartedAt = Date.now();
-      gameRoom.roundNumber = 1;
-      gameRoom.turnsInRound = 0;
-      gameRoom.turnIndex = getNextActiveTurnIndex(gameRoom, -1);
-      lastRenderedSig = "";
-      await saveRoomState(gameRoom).catch(() => {});
-      syncScreens(gameRoom);
-    });
-
-    document.getElementById("add-guest-btn").addEventListener("click", async () => {
-      const cap = Math.min(MAX_PLAYERS, gameRoom.requiredPlayers);
-      if (gameRoom.players.length >= cap) return;
-      gameRoom.players.push({
-        id: `guest_${gameRoom.players.length + 1}`,
-        name: `اللاعب ${gameRoom.players.length + 1}`,
-        score: 0,
-        activeInGame: true,
-        customUsed: false,
-        hand: drawHand(HAND_SIZE)
-      });
-      lastRenderedSig = "";
-      await saveRoomState(gameRoom).catch(() => {});
-      syncScreens(gameRoom);
-    });
-
-    function leaveRoom() {
-      gameRoom.code = null;
-      gameRoom.status = "entry";
-      gameRoom.phase = "choose";
-      gameRoom.phaseStartedAt = null;
-      gameRoom.roundNumber = 1;
-      gameRoom.turnsInRound = 0;
-      gameRoom.activeCard = null;
-      gameRoom.players = [];
-      gameRoom.lastSummary = "";
-      lastRenderedSig = "";
-      syncScreens(gameRoom);
-    }
-
-    document.getElementById("leave-room-btn").addEventListener("click", leaveRoom);
-    document.getElementById("exit-game-btn").addEventListener("click", leaveRoom);
-
-    async function resetSession() {
-      gameRoom.recentHistory = [];
-      gameRoom.lastSummary = "";
-      gameRoom.players.forEach((p) => {
-        p.score = 0;
-        p.activeInGame = true;
-        p.customUsed = false;
-        p.hand = drawHand(HAND_SIZE);
-      });
-      gameRoom.status = "playing";
-      gameRoom.roundNumber = 1;
-      gameRoom.turnsInRound = 0;
-      gameRoom.turnIndex = 0;
-      gameRoom.activeCard = null;
-      gameRoom.phase = "choose";
-      gameRoom.phaseStartedAt = Date.now();
-      lastRenderedSig = "";
-      document.getElementById("feedback").textContent = "بدأت جلسة جديدة من 8 جولات مع 4 بطاقات عشوائية لكل لاعب.";
-      await saveRoomState(gameRoom).catch(() => {});
-      syncScreens(gameRoom);
-    }
-
-    document.getElementById("reset-btn").addEventListener("click", resetSession);
-    document.getElementById("play-again-btn").addEventListener("click", resetSession);
-
-    async function initGame() {
-      updateSyncBadge();
-      try {
-        const res = await fetch("./questions.json", { cache: "no-store" });
-        const data = await res.json();
-        const items = Array.isArray(data) ? data : (data.questions || []);
-        gameRoom.questions = items;
-        document.getElementById("bank-count").textContent = `${items.length} سؤالًا`;
-      } catch (_) {
-        document.getElementById("bank-count").textContent = "تعذر تحميل questions.json";
-      }
-      syncScreens(gameRoom);
-    }
-
-    initGame();
-  </script>
-</body>
-</html>
+        if (gameRoom.
