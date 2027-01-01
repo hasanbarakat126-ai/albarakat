@@ -571,6 +571,27 @@
     </div>
   </div>
 
+  <script>
+    window.__barakatEnterLobby = function () {
+      window.__barakatEnteredLobbyFlow = true;
+      var w = document.getElementById("welcome-screen");
+      var e = document.getElementById("entry-screen");
+      var t = document.getElementById("turn-label");
+      if (w) w.classList.add("hidden");
+      if (e) e.classList.remove("hidden");
+      if (t) t.textContent = "واجهة الغرف";
+    };
+
+    document.addEventListener("DOMContentLoaded", function () {
+      var btn = document.getElementById("start-game-btn");
+      if (btn) {
+        btn.addEventListener("click", function () {
+          window.__barakatEnterLobby();
+        });
+      }
+    });
+  </script>
+
   <script type="module">
     const FIREBASE_DB_URL = "https://barakat-quiz-default-rtdb.asia-southeast1.firebasedatabase.app";
     const MAX_PLAYERS = 6;
@@ -592,13 +613,12 @@
     let lastRenderedSig = "";
     let idleActionInFlight = false;
     let sendingInFlight = false;
-    let enteredLobbyFlow = false;
 
     const gameRoom = {
       code: null,
       requiredPlayers: 6,
-      status: "entry", // "entry" | "waiting" | "playing" | "finished"
-      phase: "choose", // "choose" | "answer"
+      status: "entry",
+      phase: "choose",
       phaseStartedAt: null,
       roundNumber: 1,
       turnsInRound: 0,
@@ -972,7 +992,7 @@
         roundBadge.classList.add("hidden");
         document.getElementById("idle-badge").classList.add("hidden");
 
-        if (!enteredLobbyFlow) {
+        if (!window.__barakatEnteredLobbyFlow) {
           welcomeScreen.classList.remove("hidden");
           entryScreen.classList.add("hidden");
           turnLabel.textContent = "واجهة البداية";
@@ -1248,11 +1268,6 @@
       syncScreens(room);
     }
 
-    document.getElementById("start-game-btn").addEventListener("click", () => {
-      enteredLobbyFlow = true;
-      syncScreens(gameRoom);
-    });
-
     document.getElementById("toggle-custom-btn").addEventListener("click", () => {
       const myPlayer = gameRoom.players.find((p) => p.id === clientId);
       if (!myPlayer || myPlayer.customUsed) return;
@@ -1370,4 +1385,108 @@
           gameRoom.players.push({ id: clientId, name, score: 0, activeInGame: true, customUsed: false, hand: drawHand(HAND_SIZE) });
         }
 
-        if (gameRoom.
+        if (gameRoom.players.length >= gameRoom.requiredPlayers && gameRoom.status === "waiting") {
+          gameRoom.status = "playing";
+          gameRoom.phaseStartedAt = Date.now();
+        }
+
+        await saveRoomState(gameRoom);
+        lastRenderedSig = "";
+        syncScreens(gameRoom);
+        startPolling(code);
+      } catch (err) {
+        showEntryError(err.message || "تعذر الدخول إلى الغرفة.");
+      }
+    });
+
+    document.getElementById("start-now-btn").addEventListener("click", async () => {
+      if (gameRoom.players.length < 1) return;
+      ensurePlayersHands();
+      gameRoom.status = "playing";
+      gameRoom.phase = "choose";
+      gameRoom.phaseStartedAt = Date.now();
+      gameRoom.roundNumber = 1;
+      gameRoom.turnsInRound = 0;
+      gameRoom.turnIndex = getNextActiveTurnIndex(gameRoom, -1);
+      lastRenderedSig = "";
+      await saveRoomState(gameRoom).catch(() => {});
+      syncScreens(gameRoom);
+    });
+
+    document.getElementById("add-guest-btn").addEventListener("click", async () => {
+      const cap = Math.min(MAX_PLAYERS, gameRoom.requiredPlayers);
+      if (gameRoom.players.length >= cap) return;
+      gameRoom.players.push({
+        id: `guest_${gameRoom.players.length + 1}`,
+        name: `اللاعب ${gameRoom.players.length + 1}`,
+        score: 0,
+        activeInGame: true,
+        customUsed: false,
+        hand: drawHand(HAND_SIZE)
+      });
+      lastRenderedSig = "";
+      await saveRoomState(gameRoom).catch(() => {});
+      syncScreens(gameRoom);
+    });
+
+    function leaveRoom() {
+      gameRoom.code = null;
+      gameRoom.status = "entry";
+      gameRoom.phase = "choose";
+      gameRoom.phaseStartedAt = null;
+      gameRoom.roundNumber = 1;
+      gameRoom.turnsInRound = 0;
+      gameRoom.activeCard = null;
+      gameRoom.players = [];
+      gameRoom.lastSummary = "";
+      lastRenderedSig = "";
+      window.__barakatEnteredLobbyFlow = false;
+      syncScreens(gameRoom);
+    }
+
+    document.getElementById("leave-room-btn").addEventListener("click", leaveRoom);
+    document.getElementById("exit-game-btn").addEventListener("click", leaveRoom);
+
+    async function resetSession() {
+      gameRoom.recentHistory = [];
+      gameRoom.lastSummary = "";
+      gameRoom.players.forEach((p) => {
+        p.score = 0;
+        p.activeInGame = true;
+        p.customUsed = false;
+        p.hand = drawHand(HAND_SIZE);
+      });
+      gameRoom.status = "playing";
+      gameRoom.roundNumber = 1;
+      gameRoom.turnsInRound = 0;
+      gameRoom.turnIndex = 0;
+      gameRoom.activeCard = null;
+      gameRoom.phase = "choose";
+      gameRoom.phaseStartedAt = Date.now();
+      lastRenderedSig = "";
+      document.getElementById("feedback").textContent = "بدأت جلسة جديدة من 8 جولات مع 4 بطاقات عشوائية لكل لاعب.";
+      await saveRoomState(gameRoom).catch(() => {});
+      syncScreens(gameRoom);
+    }
+
+    document.getElementById("reset-btn").addEventListener("click", resetSession);
+    document.getElementById("play-again-btn").addEventListener("click", resetSession);
+
+    async function initGame() {
+      updateSyncBadge();
+      try {
+        const res = await fetch("./questions.json", { cache: "no-store" });
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (data.questions || []);
+        gameRoom.questions = items;
+        document.getElementById("bank-count").textContent = `${items.length} سؤالًا`;
+      } catch (_) {
+        document.getElementById("bank-count").textContent = "تعذر تحميل questions.json";
+      }
+      syncScreens(gameRoom);
+    }
+
+    initGame();
+  </script>
+</body>
+</html>
