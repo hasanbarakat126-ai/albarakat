@@ -152,7 +152,8 @@
       border-bottom: 1px dashed #fde68a;
     }
 
-    .entry-screen {
+    .entry-screen,
+    .watch-screen {
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 20px;
@@ -182,7 +183,8 @@
     .target-select,
     .custom-q-box input,
     .custom-q-box select,
-    .chat-input-row input {
+    .chat-input-row input,
+    .watch-controls input {
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -191,10 +193,12 @@
       background: #fff;
     }
 
-    .code-row {
+    .code-row,
+    .watch-controls {
       display: flex;
       gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     .code-input {
@@ -272,7 +276,8 @@
     .custom-q-box,
     .winner-box,
     .tiebreak-box,
-    .chat-box {
+    .chat-box,
+    .watch-panel {
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
@@ -425,7 +430,7 @@
     }
 
     .chat-messages {
-      max-height: 170px;
+      max-height: 190px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -522,6 +527,7 @@
         <span id="bank-count" class="badge">جارٍ التحميل...</span>
         <span id="room-badge" class="badge hidden">الغرفة: —</span>
         <span id="round-badge" class="badge hidden">الجولة: 1 / 8</span>
+        <span id="watch-badge" class="badge warn hidden">مشاهدة فقط (مخفي)</span>
         <span id="sync-badge" class="badge warn">وضع محلي</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -529,6 +535,33 @@
         <div id="turn-label" class="badge">واجهة البداية</div>
       </div>
     </div>
+
+    <section id="watch-screen" class="watch-screen hidden">
+      <h2 style="margin:0 0 6px;">وضع المشاهدة المخفي (قراءة فقط)</h2>
+      <div style="color:var(--muted);font-size:0.95rem;margin-bottom:12px;">
+        لا تتم إضافتك إلى قائمة اللاعبين ولا يُرسل هذا الوضع أي أوامر تعديل أو حذف إلى الغرفة.
+      </div>
+      <div class="watch-controls">
+        <input id="watch-code-input" class="code-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" style="max-width:160px;" />
+        <button id="watch-paste-btn" class="btn" type="button">لصق</button>
+        <button id="watch-connect-btn" class="btn primary" type="button">متابعة الغرفة</button>
+      </div>
+      <div id="watch-error" class="feedback hidden" style="border-right-color:var(--danger);"></div>
+
+      <div id="watch-panel" class="watch-panel hidden" style="margin-top:14px;">
+        <div id="watch-meta" style="font-weight:700;color:var(--primary-dark);margin-bottom:10px;"></div>
+        <div id="watch-players" class="players"></div>
+        <div id="watch-question" class="question-box" style="margin-bottom:12px;">
+          <div id="watch-q-cat" class="cat">—</div>
+          <div id="watch-q-text" class="q-text">بانتظار تحديث الغرفة...</div>
+          <div id="watch-q-opts" class="opts"></div>
+        </div>
+        <div class="chat-box" style="margin-top:0;">
+          <strong>محادثات الغرفة (قراءة فقط)</strong>
+          <div id="watch-chat-messages" class="chat-messages"></div>
+        </div>
+      </div>
+    </section>
 
     <section id="welcome-screen" class="welcome-screen">
       <div class="welcome-kicker">منافسة ثقافية ولغوية جماعية</div>
@@ -701,6 +734,9 @@
     const MAX_CHAT_MESSAGES = 30;
     const STORAGE_PREFIX = "barakat_cards4_";
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const IS_WATCH_MODE = urlParams.get("watch") === "1";
+
     const clientId = sessionStorage.getItem("barakat_client_id") || (() => {
       const id = "c_" + Math.random().toString(36).slice(2, 9);
       sessionStorage.setItem("barakat_client_id", id);
@@ -708,6 +744,7 @@
     })();
 
     let pollIntervalId = null;
+    let watchIntervalId = null;
     let idleIntervalId = null;
     let resultAdvanceTimerId = null;
     let lastRenderedSig = "";
@@ -911,6 +948,7 @@
     }
 
     async function saveRoomState(room) {
+      if (IS_WATCH_MODE) return;
       if (!room.code) return;
       const data = serializeRoom(room);
       try {
@@ -927,6 +965,99 @@
         if (!res.ok) {
           throw new Error(`تعذر حفظ الغرفة في Firebase (رمز ${res.status}).`);
         }
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderWatchData(code, remote) {
+      const panel = document.getElementById("watch-panel");
+      panel.classList.remove("hidden");
+      document.getElementById("room-badge").classList.remove("hidden");
+      document.getElementById("room-badge").textContent = `الغرفة: ${code}`;
+      document.getElementById("round-badge").classList.remove("hidden");
+      document.getElementById("round-badge").textContent = `الجولة: ${Math.min(TOTAL_ROUNDS, remote.roundNumber || 1)} / ${TOTAL_ROUNDS}`;
+
+      const players = normalizePlayers(remote.players);
+      const current = players[(remote.turnIndex || 0) % Math.max(1, players.length)];
+      document.getElementById("watch-meta").textContent =
+        `الحالة: ${remote.status || "—"} | الدور: ${current ? current.name : "—"} | ${remote.lastSummary || ""}`;
+
+      document.getElementById("watch-players").innerHTML = players.map((p, idx) => `
+        <div class="player-card ${idx === remote.turnIndex && p.activeInGame !== false ? "active" : ""} ${p.activeInGame === false ? "excluded" : ""}">
+          <div class="player-row">
+            <span>${escapeHtml(p.name)}</span>
+            <strong>${p.score} نقطة</strong>
+          </div>
+          <div class="player-meta">${p.activeInGame === false ? "مستبعد" : "نشط"} — تبديلات: ${p.swapsLeft ?? MAX_SWAPS}</div>
+        </div>
+      `).join("");
+
+      const active = remote.activeCard;
+      const qCat = document.getElementById("watch-q-cat");
+      const qText = document.getElementById("watch-q-text");
+      const qOpts = document.getElementById("watch-q-opts");
+      qOpts.replaceChildren();
+
+      if (active) {
+        const snap = active.questionSnapshot || active.customQuestion || gameRoom.questions[active.qIndex] || {};
+        qCat.textContent = `التصنيف: ${snap.cat || "عام"}`;
+        qText.textContent = snap.q || snap.question || "";
+        (snap.opts || snap.options || []).forEach((opt, i) => {
+          const div = document.createElement("div");
+          div.className = "opt-btn";
+          div.textContent = opt;
+          if (active.answered && i === snap.ans) div.classList.add("correct");
+          if (active.answered && typeof active.chosenIdx === "number" && i === active.chosenIdx && active.chosenIdx !== snap.ans) {
+            div.classList.add("wrong");
+          }
+          qOpts.appendChild(div);
+        });
+      } else {
+        qCat.textContent = "لا يوجد سؤال نشط حاليًا";
+        qText.textContent = "بانتظار اختيار البطاقة التالية...";
+      }
+
+      const msgs = Array.isArray(remote.chatMessages) ? remote.chatMessages : [];
+      const chatBox = document.getElementById("watch-chat-messages");
+      chatBox.innerHTML = msgs.length
+        ? msgs.map((m) => `<div class="chat-msg"><strong>${escapeHtml(m.name)}:</strong><span>${escapeHtml(m.text)}</span></div>`).join("")
+        : `<div style="color:var(--muted);font-size:0.9rem;">لا توجد رسائل بعد.</div>`;
+    }
+
+    async function connectWatchRoom(rawCode) {
+      const errEl = document.getElementById("watch-error");
+      errEl.classList.add("hidden");
+      const code = normalizeFourDigitCode(rawCode);
+      if (!code) {
+        errEl.textContent = "أدخل رمز غرفة مكوّنًا من 4 أرقام.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+      try {
+        const remote = await loadRoomRemote(code);
+        if (!remote) {
+          errEl.textContent = "لم يتم العثور على غرفة بهذا الرمز.";
+          errEl.classList.remove("hidden");
+          return;
+        }
+        renderWatchData(code, remote);
+        if (watchIntervalId) clearInterval(watchIntervalId);
+        watchIntervalId = setInterval(async () => {
+          try {
+            const latest = await loadRoomRemote(code);
+            if (latest) renderWatchData(code, latest);
+          } catch (_) {}
+        }, 1500);
+      } catch (e) {
+        errEl.textContent = e.message || "تعذر قراءة الغرفة.";
+        errEl.classList.remove("hidden");
       }
     }
 
@@ -1140,14 +1271,6 @@
       document.getElementById("entry-error").classList.add("hidden");
     }
 
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
     function renderChat(room) {
       const box = document.getElementById("chat-messages");
       const msgs = Array.isArray(room.chatMessages) ? room.chatMessages : [];
@@ -1281,6 +1404,19 @@
       const roomBadge = document.getElementById("room-badge");
       const roundBadge = document.getElementById("round-badge");
       const turnLabel = document.getElementById("turn-label");
+
+      if (IS_WATCH_MODE) {
+        welcomeScreen.classList.add("hidden");
+        entryScreen.classList.add("hidden");
+        lobbyBox.classList.add("hidden");
+        playersBar.classList.add("hidden");
+        gameArea.classList.add("hidden");
+        document.getElementById("idle-badge").classList.add("hidden");
+        document.getElementById("watch-badge").classList.remove("hidden");
+        document.getElementById("watch-screen").classList.remove("hidden");
+        turnLabel.textContent = "مشاهدة مخفية";
+        return;
+      }
 
       if (!room.code || room.status === "entry") {
         stopPolling();
@@ -1695,6 +1831,29 @@
       }
     });
 
+    document.getElementById("watch-code-input").addEventListener("input", (e) => {
+      e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 4);
+    });
+
+    document.getElementById("watch-paste-btn").addEventListener("click", async () => {
+      const errEl = document.getElementById("watch-error");
+      errEl.classList.add("hidden");
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          const digits = String(text || "").replace(/\D/g, "").slice(0, 4);
+          if (digits) document.getElementById("watch-code-input").value = digits;
+        }
+      } catch (_) {
+        errEl.textContent = "الصق الرمز مباشرة في الحقل.";
+        errEl.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("watch-connect-btn").addEventListener("click", () => {
+      connectWatchRoom(document.getElementById("watch-code-input").value);
+    });
+
     document.getElementById("swap-cards-btn").addEventListener("click", async () => {
       const myPlayer = gameRoom.players.find((p) => p.id === clientId);
       const currentPlayer = gameRoom.players[gameRoom.turnIndex % Math.max(1, gameRoom.players.length)];
@@ -2000,6 +2159,14 @@
         document.getElementById("bank-count").textContent = "تعذر تحميل questions.json";
       }
       syncScreens(gameRoom);
+
+      if (IS_WATCH_MODE) {
+        const initialRoom = urlParams.get("room");
+        if (initialRoom) {
+          document.getElementById("watch-code-input").value = initialRoom.replace(/\D/g, "").slice(0, 4);
+          connectWatchRoom(initialRoom);
+        }
+      }
     }
 
     initGame();
